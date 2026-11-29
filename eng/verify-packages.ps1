@@ -140,7 +140,11 @@ try {
 "@)
     [IO.File]::WriteAllText((Join-Path $consumer 'Program.cs'), @'
 using System;
+using System.IO;
+using System.IO.Pipes;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Fonts.Metadata;
 AppContext.SetSwitch("System.IO.Compression.UseStrictValidation", bool.Parse(args[1]));
 const string UnexpectedAssemblyMessage = "Unexpected assembly identity.";
@@ -227,6 +231,66 @@ catch(FontReadException exception) {
         throw new Exception(LostPartialMetadataMessage);
 }
 Console.WriteLine(ReaderVerifiedMessage);
+const string AsyncReaderFailureMessage = "Packaged async input failed its metadata, limit, ownership or cancellation contract.";
+var exactLimit = new FontReadOptions { Limits = new FontReadLimits { MaxInputBytes = valid.Length } };
+byte[] oversizedInput = [0xff, .. valid, 0xff, 0xff];
+using(var input = new ChunkedInput(oversizedInput, 3)) {
+    input.Position = 1;
+    FontInspectionResult limited = await FontMetadataReader.InspectAsync(input, exactLimit);
+    if(limited.Status != FontReadStatus.Failed || limited.Diagnostics[0].LimitReason != nameof(FontReadLimits.MaxInputBytes) ||
+        input.AsyncBytesRead != valid.Length + 1 || input.Position != 1 || !input.CanRead)
+        throw new Exception(AsyncReaderFailureMessage);
+}
+using(var input = new ChunkedInput(valid, 3)) {
+    FontMetadata complete = await FontMetadataReader.ReadAsync(input, exactLimit);
+    if(complete.Faces[0].FamilyName != "A" || input.AsyncBytesRead != valid.Length || input.Position != 0 || !input.CanRead)
+        throw new Exception(AsyncReaderFailureMessage);
+}
+string fontPath = Path.GetTempFileName();
+try {
+    File.WriteAllBytes(fontPath, valid);
+    FontInspectionResult complete = await FontMetadataReader.InspectFileAsync(fontPath, exactLimit);
+    FontMetadata strict = await FontMetadataReader.ReadFileAsync(fontPath, exactLimit);
+    if(complete.Status != FontReadStatus.Complete || strict.Faces[0].FamilyName != "A")
+        throw new Exception(AsyncReaderFailureMessage);
+    File.WriteAllBytes(fontPath, damaged);
+    try {
+        await FontMetadataReader.ReadFileAsync(fontPath);
+        throw new Exception(UnexpectedStrictSuccessMessage);
+    }
+    catch(FontReadException exception) {
+        if(exception.Result.Status != FontReadStatus.Partial || exception.Result.Faces[0].FamilyName != "A")
+            throw new Exception(LostPartialMetadataMessage);
+    }
+    using(var exclusive = File.Open(fontPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+        if(exclusive.Length != damaged.Length)
+            throw new Exception(AsyncReaderFailureMessage);
+    }
+}
+finally {
+    File.Delete(fontPath);
+}
+string pipeName = "font-package-" + Guid.NewGuid().ToString("N");
+using(var server = new NamedPipeServerStream(pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+using(var client = new NamedPipeClientStream(".", pipeName, PipeDirection.In, PipeOptions.Asynchronous))
+using(var cancellation = new CancellationTokenSource()) {
+    Task connected = server.WaitForConnectionAsync();
+    await client.ConnectAsync(5000);
+    await connected;
+    Task<FontInspectionResult> pending = FontMetadataReader.InspectAsync(client, cancellationToken: cancellation.Token);
+    if(pending.IsCompleted)
+        throw new Exception(AsyncReaderFailureMessage);
+    cancellation.Cancel();
+    try {
+        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        throw new Exception(AsyncReaderFailureMessage);
+    }
+    catch(OperationCanceledException exception) when(exception.CancellationToken == cancellation.Token) {
+        if(!client.IsConnected)
+            throw new Exception(AsyncReaderFailureMessage);
+    }
+}
+Console.WriteLine("All four packaged async reader methods, short reads, input limits, ownership and pending cancellation verified.");
 // Independent wire vectors: MIT in name ID 13; then MIT followed by an invalid UTF-16 record.
 byte[] licensed = Convert.FromHexString("0001000000010010000000006E616D65000000000000001C00000018000000010012000300010409000D00060000004D00490054");
 byte[] partialLicense = Convert.FromHexString("0001000000010010000000006E616D65000000000000001C0000002600000002001E000300010409000D00060000000300010409000E00020006004D00490054D800");
@@ -409,11 +473,18 @@ sealed class ChunkedInput : System.IO.MemoryStream {
     internal ChunkedInput(byte[] input, int chunkSize) : base(input, false) {
         this.chunkSize = chunkSize;
     }
+    internal int AsyncBytesRead { get; private set; }
     public override int Read(byte[] buffer, int offset, int count) {
         return base.Read(buffer, offset, Math.Min(count, chunkSize));
     }
     public override int Read(Span<byte> buffer) {
         return base.Read(buffer.Slice(0, Math.Min(buffer.Length, chunkSize)));
+    }
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        int count = base.Read(buffer.Span.Slice(0, Math.Min(buffer.Length, chunkSize)));
+        AsyncBytesRead += count;
+        return ValueTask.FromResult(count);
     }
 }
 

@@ -23,6 +23,10 @@ Read names, attribution and declared license information from **TrueType/OpenTyp
 
 These capabilities support font catalogs, attribution reviews and metadata collection for audit or SBOM pipelines. Font.Metadata supplies font facts and license evidence; the consuming application owns policy decisions and SBOM generation.
 
+## Asynchronous input in 1.2.0
+
+Use `InspectAsync` and `ReadAsync` with a readable stream or `InspectFileAsync` and `ReadFileAsync` with a path. The methods await input reads and use the same buffered parser, limits and diagnostics as the synchronous API. The CLI uses this input path for font files and binary stdin. For distribution status, see [NuGet](https://www.nuget.org/packages/Font.Metadata/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases).
+
 ## Font headers and table inventory in 1.1.0
 
 Every face reports the raw OpenType revision, creation and modification times, design units, header flags and style when `head` is readable. The `maxp` table supplies the declared glyph count. Use the optional table inventory to compare physical variants with the same family and version.
@@ -39,16 +43,16 @@ Starting with 1.0.0, the 1.x library contract preserves source and binary compat
 
 Independent validation of the earlier `0.1.0-dev` package passed all 135 sample/operation checks on a 45-sample reviewed corpus, with scoped FontTools/OTS comparisons. A separate Windows robustness campaign passed 62 contract/boundary checks and observed no execution failures in 256 seeded mutations; the initial research cycle is complete with documented limitations. Exploratory Parse/Analyze/I/O measurements did not confirm a product regression or establish stable release thresholds. See [Testing](docs/testing.md#independent-validation) for the evaluated package, coverage and remaining limits.
 
-License analysis of name records recognizes a documented set of identifiers, names and URLs. The optional `Font.Metadata.Spdx` adapter adds source-preserving expression analysis through CLI `--analyze-spdx` and a separate analyzer for supplied license documents. It uses the published Spdx.Expressions 1.1.0 package. See the examples for [displaying license names and links](docs/spdx.md#display-metadata-for-a-recognized-license) and [resolving document-scoped references](docs/spdx.md#resolve-a-reference-in-a-supplied-document).
+License analysis of name records recognizes a documented set of identifiers, names and URLs. The optional `Font.Metadata.Spdx` adapter adds source-preserving expression analysis through CLI `--analyze-spdx` and a separate analyzer for supplied license documents. It uses the Spdx.Expressions 1.1.1 package. See the examples for [displaying license names and links](docs/spdx.md#display-metadata-for-a-recognized-license) and [resolving document-scoped references](docs/spdx.md#resolve-a-reference-in-a-supplied-document).
 
 ## Use as a dotnet tool
 
 Install the `Font.Metadata.Tool` package to get the `font-metadata` command. Use the .NET 10 SDK to install it and the .NET 10 runtime to run it on Windows, Linux or macOS.
 
-The following example uses a NuGet feed containing version 1.1.0.
+The following example uses a NuGet feed containing version 1.2.0.
 
 ```shell
-dotnet tool install --global Font.Metadata.Tool --version 1.1.0
+dotnet tool install --global Font.Metadata.Tool --version 1.2.0
 font-metadata inspect Variable.ttf --include-unicode-coverage --format json
 font-metadata inspect Variable.ttf --include-name-records --analyze-licenses --format json
 font-metadata inspect-license OFL.txt --format json
@@ -58,11 +62,11 @@ For example, with a Roboto Flex font the first command reports a `wght` axis wit
 
 The next two commands show the two sources an auditor can trace. For Roboto Flex, one embedded `OFL-1.1` hint points to the text of name ID 13 on face 0. For the accompanying `OFL.txt`, the `fullText` entry identifies the normative OFL body. Use the reported SHA-256 to identify the file and `sourceStart` and `sourceLength` to locate the exact fragment in the decoded text. The caller records which document belongs with which font.
 
-To try a local 1.1.0 build, run the following commands from the repository root with a fresh package directory and tool directory.
+To try a local 1.2.0 build, run the following commands from the repository root with a fresh package directory and tool directory.
 
 ```shell
-pwsh -File eng/verify.ps1 -Version 1.1.0 -PackageDirectory artifacts/local-packages
-dotnet tool install --tool-path artifacts/local-tool --source artifacts/local-packages Font.Metadata.Tool --version 1.1.0
+pwsh -File eng/verify.ps1 -Version 1.2.0 -PackageDirectory artifacts/local-packages
+dotnet tool install --tool-path artifacts/local-tool --source artifacts/local-packages Font.Metadata.Tool --version 1.2.0
 ./artifacts/local-tool/font-metadata inspect Example.ttf --format json
 ```
 
@@ -82,10 +86,10 @@ dotnet run --project Font.Metadata.Tool --no-restore -- inspect Example.woff2 --
 
 Package: `Font.Metadata`. Namespace: `Fonts.Metadata`.
 
-Add the library to a .NET 10 project using a feed containing version 1.1.0.
+Add the library to a .NET 10 project using a feed containing version 1.2.0.
 
 ```shell
-dotnet add package Font.Metadata --version 1.1.0
+dotnet add package Font.Metadata --version 1.2.0
 ```
 
 For a local build, use the verified package directory as the NuGet source.

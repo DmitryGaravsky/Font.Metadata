@@ -33,7 +33,7 @@ A limit diagnostic is an incomplete-processing outcome, not evidence that the en
 
 ## Cancellation and process isolation
 
-Cancellation is cooperative during reading and decoding. A token does not enforce a hard deadline or interrupt a synchronous `Stream.Read` that is already blocked. The CLI uses asynchronous input handling for binary stdin, but cancellation still depends on the behavior of the underlying I/O operations. See [CLI cancellation](cli.md) and the [API contract](api.md).
+Cancellation is cooperative during reading and decoding. A synchronous stream read must return before the reader can observe cancellation. The asynchronous reader passes the token to each read, including the limit probe. The CLI uses this path for font files and binary stdin. Interrupting a pending asynchronous read depends on the underlying I/O. See [CLI cancellation](cli.md) and the [API contract](api.md).
 
 Applications that require enforced time or memory limits should run inspection in a separate worker process, apply operating-system limits and terminate the process tree when a deadline is exceeded. Cancellation and library budgets complement those controls; they do not replace them.
 

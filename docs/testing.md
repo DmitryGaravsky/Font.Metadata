@@ -70,7 +70,7 @@ Review nullability, optional defaults, enum evolution, return values, diagnostic
 | Source coordinates | Logical table offsets and physical anchors across raw/compressed main/EUDC data, slices and positioned streams |
 | Directories | Bounds, integer extremes, duplicate tags, overlaps, unsorted entries and independent table recovery |
 | Limits | Input, table, face, directory, record, per-table/global string and diagnostic budgets; failed decode accounting |
-| Input contracts | Arrays/slices/span/memory, file ownership, short reads, non-seekable streams, position restoration, I/O and cancellation |
+| Input contracts | Arrays/slices/span/memory, synchronous and asynchronous file and stream ownership, short reads, position restoration, exact input limit and one-byte probe, I/O, cancellation while waiting for data and cancellation at the probe boundary |
 | Recovery regressions | Unsupported sibling headers, unreadable language references, preferred-value fallback and raw evidence preservation |
 | Allocation regressions | Long repeated records and shared preferred values, with generous managed-allocation ceilings rather than timing thresholds |
 | Cancellation during parsing | Deterministic cancellation during preferred-name selection, directory/header traversal, XOR, Brotli, LZ copy and RLE through internal test access, without timers |
@@ -81,7 +81,7 @@ Review nullability, optional defaults, enum evolution, return values, diagnostic
 | CLI | Real-process inspection, stdin, plain/JSON, recovery, evidence and argument errors; deterministic cancellation/output failures |
 | Library package | net10.0 assembly, XML documentation and README; no other framework assets or CLI payload |
 | Package licensing | MIT declaration, author/copyright, project/repository metadata and bundled LICENSE |
-| Isolated consumer | Compile and execute real strict/partial reads and complete/partial license analysis against the generated library nupkg, including source identity, immutable hints, web formats, EOT fields/provenance, logical diagnostic offsets and new limits; zlib host strict-validation settings run in separate processes |
+| Isolated consumer | Compile and execute all four asynchronous reader methods, strict/partial reads and complete/partial license analysis against the generated library nupkg. Check async short reads, the input limit, ownership and pending cancellation, as well as source identity, immutable hints, web formats, EOT fields/provenance and logical diagnostic offsets. Run zlib host strict-validation settings in separate processes |
 | Release scripts | Release tag and commit validation, package and asset conflicts, partial uploads and retries with local GitHub and NuGet substitutes |
 | Installed tool | Fresh local package cache/tool path; help/version, real plain/JSON inspection, schema, recovery and license evidence |
 

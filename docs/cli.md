@@ -139,7 +139,7 @@ Priority for a valid command: cancellation, I/O, read status, success. Missing o
 
 Ctrl+C requests cooperative cancellation. No new sources start after cancellation is observed. A cancelled streaming JSON report may be unfinished; do not consume it as a complete report. Forced process termination guarantees neither a controlled exit code nor complete output.
 
-Stdin uses bounded asynchronous buffering so cancellable streams can interrupt waiting reads. Native stdin/file/output operations may not support immediate cancellation on every OS; the tool does not promise to interrupt an already blocked synchronous operation. Tests exercise cancellation on a real asynchronous pipe and deterministic orchestration seams; console signal delivery itself depends on the host.
+Font files and binary stdin use the reader's bounded asynchronous input path. Cancellation during a pending read depends on the stream and operating system. File opening, metadata parsing and report writes run synchronously, with cooperative cancellation checks during parsing and reporting. Tests exercise cancellation on a real asynchronous pipe and deterministic orchestration seams. Console signal delivery depends on the host.
 
 Inputs and results are processed one at a time, without retaining a whole batch or building the entire JSON report as one string. Read limits bound work, not exact managed heap or report size. Large/repeated evidence can produce a large report; strings and records are not silently truncated.
 

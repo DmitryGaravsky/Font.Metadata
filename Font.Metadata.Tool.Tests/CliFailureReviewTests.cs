@@ -90,7 +90,9 @@ namespace Fonts.Metadata.Tool.Tests {
             using(var error = new StringWriter()) {
                 int code = await Command.RunAsync(["inspect", "-", "--max-input-bytes", "16", "--format", "json"], input, output, error, cancellation.Token);
                 Assert.That(code, Is.EqualTo(cancel ? 130 : 1));
-                Assert.That(input.Position, Is.EqualTo(cancel ? 3 : 17));
+                Assert.That(input.BytesRead, Is.EqualTo(cancel ? 3 : 17));
+                Assert.That(input.Position, Is.Zero);
+                Assert.That(input.CanRead, Is.True);
             }
         }
         [Test]
@@ -123,8 +125,10 @@ namespace Fonts.Metadata.Tool.Tests {
             internal ShortInput(CancellationTokenSource? cancellation) : base(new byte[100]) {
                 this.cancellation = cancellation;
             }
+            internal int BytesRead { get; private set; }
             public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default) {
                 int count = Read(buffer.Span.Slice(0, Math.Min(3, buffer.Length)));
+                BytesRead += count;
                 cancellation?.Cancel();
                 return ValueTask.FromResult(count);
             }

@@ -134,6 +134,7 @@ The core reader has no application-layer dependencies, package dependencies or p
        │                                    │
        ▼                                    │
  owned file lifetime; bounded stream buffer │
+ synchronous or asynchronous input reads   │
  restore caller's seekable stream position  │
        └─────────────────┬──────────────────┘
                          ▼
@@ -215,7 +216,7 @@ External documents enter the optional SPDX adapter as caller-supplied text with 
 
 ## Runtime and validation boundaries
 
-All six projects target net10.0. The reader is self-contained. The optional adapter uses a pinned PackageReference; the published Spdx.Expressions 1.1.0 package is restored from nuget.org for local and CI builds. No product project references an external checkout. See [SPDX build](spdx.md#build-and-verification).
+All six projects target net10.0. The reader is self-contained. The optional adapter uses a pinned PackageReference to Spdx.Expressions 1.1.1. The repository NuGet configuration restores it from nuget.org. See [SPDX build](spdx.md#build-and-verification).
 
 Complete describes supported metadata extraction, not comprehensive font validity. See [Formats](formats.md) for exactly what is checked and [Testing](testing.md) for verification.
 
@@ -223,8 +224,8 @@ Complete describes supported metadata extraction, not comprehensive font validit
 
 ```text
 Validated arguments
-├── inspect → one font input → Inspect → optional analysis per face
-│                                     └── font report
+├── inspect → one font input → InspectAsync → optional analysis per face
+│                                          └── font report
 └── inspect-license → one file → bounded read, digest and UTF-8 decoding
                               └── Analyze document → document report
 Both commands stream per-source results and aggregate the exit status.

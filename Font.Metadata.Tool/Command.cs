@@ -109,19 +109,19 @@ namespace Fonts.Metadata.Tool {
             try {
                 FontInspectionResult inspection;
                 if(source.Path == null) {
-                    inspection = await InspectInputAsync(input, options, token);
+                    inspection = await FontMetadataReader.InspectAsync(input, options, token);
                 }
                 else {
                     FileStream stream;
                     try {
-                        stream = File.OpenRead(source.Path);
+                        stream = new FileStream(source.Path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous);
                     }
                     catch(Exception exception)
                         when(exception is ArgumentException or NotSupportedException) {
                         return new SourceResult(source, null, exception.Message);
                     }
                     using(stream) {
-                        inspection = FontMetadataReader.Inspect(stream, options, token);
+                        inspection = await FontMetadataReader.InspectAsync(stream, options, token);
                     }
                 }
                 return new SourceResult(source, inspection, null);
@@ -129,27 +129,6 @@ namespace Fonts.Metadata.Tool {
             catch(Exception exception)
                 when(exception is IOException or UnauthorizedAccessException) {
                 return new SourceResult(source, null, exception.Message);
-            }
-        }
-        static async Task<FontInspectionResult> InspectInputAsync(Stream input, FontReadOptions options, CancellationToken token) {
-            int maximum = options.Limits.MaxInputBytes + 1;
-            using(var content = new MemoryStream()) {
-                byte[] buffer = new byte[Math.Min(BufferSize, maximum)];
-                while(content.Length < maximum) {
-                    token.ThrowIfCancellationRequested();
-                    int request = (int)Math.Min(buffer.Length, maximum - content.Length);
-                    int read = await input.ReadAsync(buffer.AsMemory(0, request), token);
-                    token.ThrowIfCancellationRequested();
-                    if(read == 0)
-                        break;
-                    int required = checked((int)content.Length + read);
-                    if(required > content.Capacity) {
-                        int capacity = (int)Math.Min(maximum, Math.Max((long)required, (long)content.Capacity * 2));
-                        content.Capacity = capacity;
-                    }
-                    content.Write(buffer, 0, read);
-                }
-                return FontMetadataReader.Inspect(content.GetBuffer().AsMemory(0, (int)content.Length), options, token);
             }
         }
     }

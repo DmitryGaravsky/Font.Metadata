@@ -46,7 +46,7 @@ Metadata and diagnostics are immutable. Scalar ranges are readonly value types. 
 
 ## Compatibility and evolution
 
-The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.1.0 compares both public libraries against their 1.0.0 packages.
+The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2.0 compares both public libraries against their 1.0.0 packages.
 
 | Surface | Commitment for 1.x |
 | --- | --- |
@@ -124,6 +124,8 @@ Source record indexes also survive skipped records. Readable record values survi
 | `ReadOnlyMemory<byte>` | Same parser and ownership as the span overload |
 | `Stream` | Reads from current position; caller retains ownership |
 | `ReadFile(string path)` / `InspectFile(string path)` | Opens and closes its own file stream |
+| `ReadAsync(Stream stream)` / `InspectAsync(Stream stream)` | Awaits input from a caller-owned stream at its current position |
+| `ReadFileAsync(string path)` / `InspectFileAsync(string path)` | Opens its own file stream for asynchronous input and closes it on completion |
 
 All operations accept optional `FontReadOptions? options = null` and `CancellationToken cancellationToken = default`.
 
@@ -131,7 +133,19 @@ Offsets in diagnostics are relative to the supplied container origin, including 
 
 Seekable streams have their original position restored in `finally`, including after parse failure, I/O failure or cancellation. Position restoration itself can throw if the stream no longer permits seeking. Non-seekable streams are consumed. No caller-owned stream is disposed. Streams are buffered up to the configured input limit, with at most one extra byte consumed to detect oversized input.
 
-Invalid arguments, I/O errors and cancellation propagate as exceptions from both entry points. `Inspect` converts expected font-data failures into diagnostics; it does not swallow arbitrary runtime exceptions. Synchronous reads cannot interrupt a currently blocked stream read; cancellation is checked around reads and during parsing.
+Invalid arguments, I/O errors and cancellation propagate as exceptions. The asynchronous methods report exceptions through their returned `Task`. `Inspect` and `InspectAsync` preserve expected font-data failures as diagnostics. `ReadAsync` and `ReadFileAsync` use the same strict exception rules as `Read` and `ReadFile`.
+
+All four asynchronous methods accept optional `FontReadOptions` and `CancellationToken` parameters. They await `Stream.ReadAsync`, including the one-byte limit probe, and pass the token to each read. Cancellation is cooperative around reads and during parsing. Interrupting a pending read depends on the stream implementation. File opening and parsing run synchronously.
+
+```csharp
+using System.Threading;
+using System.Threading.Tasks;
+using Fonts.Metadata;
+
+static Task<FontInspectionResult> InspectFontAsync(string path, CancellationToken token) {
+    return FontMetadataReader.InspectFileAsync(path, cancellationToken: token);
+}
+```
 
 Do not mutate input memory or concurrently reposition a stream during a call. Independent calls are safe to run concurrently; operation budgets and caches are independent.
 
