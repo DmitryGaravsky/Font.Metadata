@@ -89,6 +89,8 @@ Review nullability, optional defaults, enum evolution, return values, diagnostic
 
 Font fixtures are synthetic byte sequences authored in this repository and covered by its MIT license. No proprietary fonts or third-party font binaries are redistributed. FontFixtures uses independent byte-writing helpers; at least one fixed hexadecimal vector exercises reading without relying on the fixture builder. Legacy-encoding vectors contain explicit source bytes.
 
+The documentation also includes [full CLI JSON from a Liberation Sans inspection](examples/cli-liberation-sans.json), with LF line endings. The [reproduction recipe](cli-recipes.md#reproduce-the-liberation-sans-report) obtains the font from the checksummed PDFBox 3.0.3 archive. Package smoke tests validate the checked-in JSON against the schema offline.
+
 WebFontFixtures independently writes container layouts and uses BCL compression for WOFF/Brotli. EotMtxFixtures contains synthetic Windows TTEmbed output with and without RLE. EotFontVectors contains independent Google sfntly output, with the pinned source revision and input descriptions recorded alongside the vectors. The [long-copy recipe](../Font.Metadata.Tests/TestData/mtx-copy-loop.md) documents reproducibility. No encoder, Windows font API, Java or network access is required during tests.
 
 Fixtures focus on observable contracts. Recovery tests assert preserved values, original indexes, table statuses and diagnostic codes rather than exception message text. Faulting and short-read streams verify ownership and propagation. Culture tests restore their original culture. Mutation checks are deterministic regression probes, not a claim of exhaustive fuzzing or full OpenType conformance.

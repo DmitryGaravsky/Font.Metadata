@@ -1,221 +1,112 @@
 # Font.Metadata
 
 [![Build and test (main)](https://github.com/DmitryGaravsky/Font.Metadata/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/DmitryGaravsky/Font.Metadata/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
-[![License](https://img.shields.io/github/license/DmitryGaravsky/Font.Metadata)](https://github.com/DmitryGaravsky/Font.Metadata/blob/main/LICENSE)
-[![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4)](https://github.com/DmitryGaravsky/Font.Metadata/blob/main/Font.Metadata/Font.Metadata.csproj)
 
-[![Font.Metadata on NuGet](https://img.shields.io/nuget/v/Font.Metadata?label=Font.Metadata)](https://www.nuget.org/packages/Font.Metadata/)
-[![Font.Metadata.Spdx on NuGet](https://img.shields.io/nuget/v/Font.Metadata.Spdx?label=Font.Metadata.Spdx)](https://www.nuget.org/packages/Font.Metadata.Spdx/)
-[![Font.Metadata.Tool on NuGet](https://img.shields.io/nuget/v/Font.Metadata.Tool?label=Font.Metadata.Tool)](https://www.nuget.org/packages/Font.Metadata.Tool/)
+Font.Metadata 1.2.0 reads font metadata and collects license evidence for catalogs, attribution reviews and software inventories. The .NET 10 library and CLI work offline after installation and inspect font bytes directly, without installing the font or loading a rendering engine.
 
-Font.Metadata is an MIT-licensed .NET 10 library and command-line tool for font inventories and license evidence inspection.
+## Try it in a few minutes
 
-Read names, attribution and declared license information from **TrueType/OpenType, TTC/OTC, WOFF, WOFF2 and EOT** files without installing fonts or loading a rendering engine. Use the library in document and asset pipelines, or install the CLI as a `dotnet tool` to produce JSON reports for scripts and CI.
-
-## Key capabilities
-
-- **One metadata API across containers:** inspect individual fonts and collections through the same reader, retaining each face's original index.
-- **Useful results from damaged inputs:** preserve independently readable metadata, with per-table statuses and structured diagnostics that distinguish missing data from unreadable data.
-- **Extended web-font metadata.** WOFF and WOFF2 inspection includes XML attribution and license fields, with verified source bytes.
-- **Catalog metadata:** collect variation axes and compact Unicode coverage ranges per face, with a separate reading status for each section.
-- **Traceable license evidence:** follow an embedded hint to its original name record. For an external license document, retain its SHA-256 and the exact text and UTF-16 offsets behind each finding.
-- **Offline inspection:** the core reader has no third-party runtime dependencies; optional SPDX expression analysis uses the pinned offline Spdx.Expressions package.
-- **Automation through the same parser:** use the library or the CLI's versioned JSON reports, batch inputs, exit codes, resource limits and cooperative cancellation.
-
-These capabilities support font catalogs, attribution reviews and metadata collection for audit or SBOM pipelines. Font.Metadata supplies font facts and license evidence; the consuming application owns policy decisions and SBOM generation.
-
-The [CycloneDX 1.6 SCA example](docs/examples/font-sca/README.md) shows a standalone consumer using the 1.2.0 packages to produce a BOM with file hashes and traceable license evidence.
-
-## Asynchronous input in 1.2.0
-
-Use `InspectAsync` and `ReadAsync` with a readable stream or `InspectFileAsync` and `ReadFileAsync` with a path. The methods await input reads and use the same buffered parser, limits and diagnostics as the synchronous API. The CLI uses this input path for font files and binary stdin. For distribution status, see [NuGet](https://www.nuget.org/packages/Font.Metadata/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases).
-
-## Font headers and table inventory in 1.1.0
-
-Every face reports the raw OpenType revision, creation and modification times, design units, header flags and style when `head` is readable. The `maxp` table supplies the declared glyph count. Use the optional table inventory to compare physical variants with the same family and version.
+Use the .NET 10 SDK and a NuGet source that carries version 1.2.0. For a checkout, use the [source-build recipe](docs/cli-recipes.md#build-and-install-from-source).
 
 ```sh
-font-metadata inspect example.woff2 --include-table-inventory --format json
-```
-
-Use `FontDiagnostic.LimitReason` to identify the reader setting behind `FM_LIMIT_EXCEEDED`. See the [reader API](docs/api.md#headers-and-table-inventory) for units and container-specific lengths. Distribution status is available on [NuGet](https://www.nuget.org/packages/Font.Metadata/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases).
-
-## Compatibility in 1.x
-
-Starting with 1.0.0, the 1.x library contract preserves source and binary compatibility for supported .NET 10 callers of `Font.Metadata` and `Font.Metadata.Spdx`. The CLI emits JSON with `schemaVersion: 1`. Consumers should read fields by name and ignore additional optional fields. See the [API compatibility policy](docs/api.md#compatibility-and-evolution) and the [JSON v1 contract](docs/cli.md#json-contract-schema-version-1).
-
-Independent validation of the earlier `0.1.0-dev` package passed all 135 sample/operation checks on a 45-sample reviewed corpus, with scoped FontTools/OTS comparisons. A separate Windows robustness campaign passed 62 contract/boundary checks and observed no execution failures in 256 seeded mutations; the initial research cycle is complete with documented limitations. Exploratory Parse/Analyze/I/O measurements did not confirm a product regression or establish stable release thresholds. See [Testing](docs/testing.md#independent-validation) for the evaluated package, coverage and remaining limits.
-
-License analysis of name records recognizes a documented set of identifiers, names and URLs. The optional `Font.Metadata.Spdx` adapter uses Spdx.Expressions 1.1.1. It provides independent name and document analysis and a [combined report](docs/api.md#combined-license-evidence) with original Name ID 13/14 values, container WOFF XML and explicitly supplied LICENSE/NOTICE documents. The CLI exposes the combined report through [`inspect --license-evidence --format json`](docs/cli.md#combined-license-evidence). See the examples for [displaying license names and links](docs/spdx.md#display-metadata-for-a-recognized-license) and [resolving document-scoped references](docs/spdx.md#resolve-a-reference-in-a-supplied-document).
-
-## Use as a dotnet tool
-
-Install the `Font.Metadata.Tool` package to get the `font-metadata` command. Use the .NET 10 SDK to install it and the .NET 10 runtime to run it on Windows, Linux or macOS.
-
-The following example uses a NuGet feed containing version 1.2.0.
-
-```shell
 dotnet tool install --global Font.Metadata.Tool --version 1.2.0
-font-metadata inspect Variable.ttf --include-unicode-coverage --format json
-font-metadata inspect Variable.ttf --include-name-records --analyze-licenses --format json
-font-metadata inspect-license OFL.txt --format json
+font-metadata inspect LiberationSans-Regular.ttf --format json --include-name-records --include-table-inventory --include-variation-axes --include-unicode-coverage --license-evidence
 ```
 
-For example, with a Roboto Flex font the first command reports a `wght` axis with minimum 100, default 400 and maximum 1000, and a coverage range with `start: 32` and `end: 126` (U+0020 through U+007E). Check the section status alongside its values. Ordinary inspection includes declared axes. Add `--include-variation-axes` when an inventory also needs the status for static fonts and unreadable faces.
+The [full 1.2.0 Inspect JSON](docs/examples/cli-liberation-sans.json) is from the Liberation Sans Regular face distributed in [Apache PDFBox 3.0.3](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). The font SHA-256 is `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`. The [reproduction recipe](docs/cli-recipes.md#reproduce-the-liberation-sans-report) pins the archive, extracts the exact member and checks both hashes.
 
-The next two commands show the two sources an auditor can trace. For Roboto Flex, one embedded `OFL-1.1` hint points to the text of name ID 13 on face 0. For the accompanying `OFL.txt`, the `fullText` entry identifies the normative OFL body. Use the reported SHA-256 to identify the file and `sourceStart` and `sourceLength` to locate the exact fragment in the decoded text. The caller records which document belongs with which font.
+The report has status `complete`, one face, font version 2.1.5, 2,620 declared glyphs and 2,048 design units per em. It includes a 19-entry directory, Unicode coverage from a format 4 subtable and a `missing` variation-axis section. Embedded Name ID 13 records support `OFL-1.1` hints, with the original record indexes in the report.
 
-To try a local 1.2.0 build, run the following commands from the repository root with a fresh package directory and tool directory.
+### Partial recovery
 
-```shell
-pwsh -File eng/verify.ps1 -Version 1.2.0 -PackageDirectory artifacts/local-packages
-dotnet tool install --tool-path artifacts/local-tool --source artifacts/local-packages Font.Metadata.Tool --version 1.2.0
-./artifacts/local-tool/font-metadata inspect Example.ttf --format json
+From the repository root, run the same tool against the supplied [EOT fixture](docs/examples/Recovery.eot).
+
+```sh
+font-metadata inspect docs/examples/Recovery.eot --include-name-records --analyze-licenses --format json
 ```
 
-Replace the sample font paths with your files. The tool package includes the reader, adapter and SPDX runtime dependency.
+The command exits **1** and emits a complete JSON document with source status `partial` and `FM_INVALID_DIRECTORY` on face 0. The [full recovery report](docs/examples/cli-eot-recovery.json) uses the basename `Recovery.eot` from the fixture directory.
 
-The tool accepts individual files, multiple files and binary stdin. Reports preserve partial metadata, section statuses and diagnostics. License analysis is opt-in; JSON has an explicit schema version and exit codes support automation. Directory enumeration and extraction of embedded fonts belong to the calling script or application.
+| Source | Section status | Recovered family | Raw embedding flags |
+| --- | --- | --- | --- |
+| EOT header | Header `complete` | Header family | `0x0002` |
+| Main face 0 | `name` and `OS/2` both `notRead` | Unavailable | Unavailable |
+| EUDC face 1 | `name` and `OS/2` both `complete` | Example | `0x0000` |
 
-See [CLI recipes](docs/cli-recipes.md) for global/local installation, repository manifests, directory inventories, license evidence, JSON processing and CI. The [CLI reference](docs/cli.md) defines arguments, exit codes and output behavior; the [JSON Schema](docs/cli.schema.json) describes machine-readable reports.
+## Container support
 
-After dependency restore, run directly from source without installing a tool:
-
-```shell
-dotnet run --project Font.Metadata.Tool --no-restore -- inspect Example.woff2 --format json --analyze-licenses
-```
-
-## Inspect with the library
-
-Package: `Font.Metadata`. Namespace: `Fonts.Metadata`.
-
-Add the library to a .NET 10 project using a feed containing version 1.2.0.
-
-```shell
-dotnet add package Font.Metadata --version 1.2.0
-```
-
-For a local build, use the verified package directory as the NuGet source.
-
-Use `Inspect` to retain readable values from damaged or partially supported inputs. `result.Faces` is safe to enumerate even when no metadata is available; inspect `Status` and `Diagnostics` to understand the outcome:
-
-```csharp
-using System;
-using Fonts.Metadata;
-
-FontInspectionResult result = FontMetadataReader.InspectFile("example.ttc");
-Console.WriteLine(result.Status);
-foreach(var face in result.Faces) {
-    Console.WriteLine($"{face.Index}: {face.FamilyName}");
-    Console.WriteLine($"name: {face.NameTableStatus}; OS/2: {face.Os2TableStatus}");
-}
-foreach(var diagnostic in result.Diagnostics) {
-    Console.WriteLine($"{diagnostic.Code}: {diagnostic.Message}");
-}
-```
-
-Use `Read` when the caller requires a complete result within the supported metadata scope. It uses the same parser and throws if that requirement is not met:
-
-```csharp
-using System;
-using Fonts.Metadata;
-
-FontMetadata metadata = FontMetadataReader.ReadFile("example.ttf");
-foreach(FontMetadata.Face face in metadata.Faces) {
-    Console.WriteLine($"{face.Index}: {face.FamilyName} / {face.SubfamilyName}");
-}
-```
-
-These are separate examples. File, stream, byte array, span and memory inputs are available. See [API](docs/api.md) for overloads, exceptions, resource limits and ownership.
-
-## Analyze license evidence
-
-Analyze each available face independently, including faces retained in a partial inspection result:
-
-```csharp
-using System;
-using Fonts.Metadata;
-
-FontInspectionResult result = FontMetadataReader.InspectFile("example.ttf");
-foreach(FontMetadata.Face face in result.Faces) {
-    FontLicenseAnalysis analysis = FontLicenseAnalyzer.Analyze(face);
-    Console.WriteLine($"Complete name source: {analysis.IsSourceComplete}");
-    foreach(FontLicenseHint hint in analysis.Hints) {
-        Console.WriteLine($"{hint.IdentifierKind}: {hint.Identifier} ({hint.RuleId}, record {hint.SourceRecord.Index})");
-    }
-}
-```
-
-The analyzer performs no I/O and preserves independent and conflicting indications. It recognizes a finite vocabulary of individual SPDX IDs, names, families and URLs; it does not parse compound expressions or exceptions. Empty hints do not prove that a font has no license. These are source indications, not permission or distribution decisions. See [License analysis](docs/licensing.md) for examples, recognition rules and boundaries.
-
-Pass external license documents explicitly to the CLI for a separate audit report.
-
-```shell
-font-metadata inspect-license LICENSE OFL.txt NOTICE --format json
-```
-
-The report retains per-file status, SHA-256 of fully read bytes and evidence with exact text and UTF-16 offsets. The analyzer preserves every admitted SPDX declaration, including compound expressions, syntax errors and unknown identifiers. Its built-in catalog recognizes selected full texts and headings, including OFL 1.1, MIT and Apache-2.0. Library callers can supply a catalog per call and own any association between a document and a font. [Document API](docs/api.md#external-license-document-analysis) · [CLI contract and schema](docs/cli.md#external-license-documents)
-
-## Supported metadata and boundaries
-
-| Container | Available metadata |
+| Family | Depth of inspection |
 | --- | --- |
-| SFNT (TrueType/OpenType) | Source name records, preferred names and attribution, license strings, vendor ID and raw embedding flags |
-| TTC/OTC | Per-face metadata with original indexes and shared-table support |
-| WOFF | Metadata from raw or zlib-compressed tables |
-| WOFF2 | Metadata from single fonts and collections using streamed Brotli decoding |
-| EOT | Separate header facts and metadata from main/EUDC payloads |
+| SFNT (`.ttf`, `.otf`) | One face for supported TrueType/OpenType flavors. Reads the supported tables directly from checked ranges. |
+| TTC/OTC (`.ttc`, `.otc`) | Versions 1 and 2. Preserves original face indexes, reuses shared metadata tables and recovers independent faces. |
+| WOFF (`.woff`) | One face. Reads raw and zlib-compressed metadata tables independently, plus extended XML when present. |
+| WOFF2 (`.woff2`) | Single fonts and collections. Streams and checks Brotli, retains selected metadata tables, and reads one extended XML block per container. Accounts for known table transforms in the directory. |
+| EOT (`.eot`) | Versions 0x00010000, 0x00020001 and 0x00020002. Reports the outer header separately and inspects main and EUDC SFNT/CTF payloads at indexes 0 and 1. Handles raw, XOR and MTX with LZCOMP and optional RLE. |
 
-Ordinary CLI `inspect` reports design axes for each face whose directory declares an `fvar` table. The section appears in both plain text and JSON (`variationAxes`). If the table is damaged, the section reports its status and any recovered axes. Use `--include-variation-axes` to audit every face, including those with a missing table or an unreadable directory.
+Recognition starts at the supplied byte origin. The same face metadata applies wherever a supported table can be read. See [format details and recovery boundaries](docs/formats.md).
 
-Use `--include-unicode-coverage` to report inclusive Unicode scalar ranges mapped to nonzero glyph IDs. The reader selects one supported Unicode `cmap` subtable, preferring format 12 to format 4. In the .NET API, both reads are opt-in through `FontReadOptions.IncludeVariationAxes` and `FontReadOptions.IncludeUnicodeCoverage`.
+## Where each field comes from
 
-Reading starts at the supplied input origin. The library does not search for embedded fonts, render glyphs or perform shaping. Supported table versions, encodings and container details are documented in [Formats](docs/formats.md).
-
-`Complete` describes supported metadata extraction; it does not certify font validity, safety for rendering, or licensing. OS/2 `fsType` is exposed as raw embedding flags, separately from license evidence.
-
-Resource limits and cancellation are part of the reader contract. They do not impose an exact process-memory ceiling or a hard execution deadline. See [Processing untrusted fonts](docs/security.md) for implemented protections and application responsibilities.
-
-## Requirements
-
-| Component | Target |
+| Table or source | Reported fields |
 | --- | --- |
-| Library | .NET 10 |
-| CLI | .NET 10 |
-| Build | .NET 10 SDK and PowerShell 7 |
-| CI test matrix | .NET 10 on Windows and Linux for PRs; also macOS on main, manual runs and releases |
+| `name` | Preferred family and subfamily, full and PostScript names, version, attribution, description, URLs and declared license strings. Decoded source records preserve IDs, language, indexes and duplicates. JSON adds all decoded records with `--include-name-records`. |
+| `OS/2` | Vendor ID and raw `fsType` embedding flags from versions 0–5. |
+| `head` | Raw 16.16 revision, creation and modification timestamps, units per em, flags and `macStyle`. |
+| `maxp` | Declared glyph count from version 0.5 or 1.0. |
+| `fvar` | Design-axis tag, index, minimum, default, maximum, flags and name ID. The CLI reads declared axes by default. Use `--include-variation-axes` for a section on every reported face. |
+| `cmap` | Inclusive Unicode scalar ranges mapped to nonzero glyph IDs, from one supported format 12 or 4 subtable. Use `--include-unicode-coverage`. |
+| Table directory | Per-face tags, lengths and container-specific compression or transform details in directory order. Use `--include-table-inventory`. |
+| WOFF/WOFF2 extended XML | Unique ID, vendor, credits, description, license, copyright, trademark and licensee. Verified decompressed bytes are included as Base64 in JSON. |
+| EOT header | Container version, flags, family/style/full name, text version, embedding flags and EUDC descriptors independently of face metadata. |
 
-The build uses a stable .NET 10 SDK selected by global.json.
+The library exposes the optional axis, coverage and directory reads through `FontReadOptions`. Use `Inspect` to retain recovered facts and check each section alongside the overall status. A verified absence is `Missing`; an unreadable directory can leave a section `NotRead`. Use `Read` when the application requires complete supported metadata. Both families share the parser. Async file and stream entry points await input and then use the same buffered parser. [API](docs/api.md) · [Statuses and diagnostics](docs/diagnostics.md)
 
-## Build and verify
+## License evidence and CycloneDX
 
-```powershell
-pwsh -File eng/verify.ps1
+- **Face name records.** Name IDs 13 and 14 preserve the supplied license text and URL. `FontLicenseAnalyzer` finds hints with rule IDs and source records. The SPDX adapter also attempts expressions in eligible descriptions, preserving syntax and validation results.
+- **WOFF/WOFF2 XML.** The combined report records container-level license identifiers, URLs and localized text with locators into the XML fields.
+- **External LICENSE and NOTICE.** Supply UTF-8 documents explicitly. The combined report retains the SHA-256 of admitted source bytes, exact finding text and zero-based UTF-16 ranges. Bind a whole document or section to a container, face or family, or leave the relationship unknown. `inspect-license` analyzes standalone documents independently.
+
+```sh
+font-metadata inspect Example.woff2 --format json --license-evidence --license-document license container all OFL.txt
 ```
 
-This restores dependencies, builds the solution, runs NUnit and offline release-script tests, checks C# whitespace, creates local development packages and verifies a PackageReference consumer, an installed dotnet tool and a portable payload. These checks are distinct from the completed initial independent validation cycle; a new release candidate still requires its own review.
+The combined report flags potential conflicts between disjoint known SPDX choices when their evidence describes the same subject. For example, an `OFL-1.1` hint and a supplied `MIT` declaration can conflict when both apply to the same face. The report preserves the claims, their locations and separate source and analysis completeness. The caller reviews applicability, determines license conclusions and interprets embedding flags according to its policy. [Conflict example](docs/cli-recipes.md#reproduce-a-potential-conflict) · [Evidence rules and scope](docs/api.md#combined-license-evidence)
 
-Publishing a GitHub Release starts verification of the tagged commit, publication of the three NuGet packages and attachment of the verified packages, portable CLI ZIP and checksums. Publication requires the setup and readiness review in [Releases](docs/release.md). Local verification does not publish anything.
+The [CycloneDX 1.6 example](docs/examples/font-sca/README.md) uses the same PDFBox font and its LICENSE and NOTICE to produce a BOM with file hashes, separate face and document components, and traceable evidence. It also shows how to carry partial EOT results into a BOM. The example places unresolved source claims in properties for review. The application owns BOM generation and conclusions.
 
-## Documentation
+## Limits and application responsibilities
 
-This README is the capability overview. The linked references own the detailed contracts: Formats for supported data, API and Diagnostics for reading outcomes, CLI and its schema for reports, and Testing for measured validation scope. Plans do not establish implemented behavior; source and tests must substantiate these descriptions.
+| Default | Scope |
+| --- | --- |
+| 128 MiB input and 128 MiB total decompression work | Per font input. The work budget includes discarded output and failed decoding attempts. |
+| 16 MiB metadata table and 64 MiB live controlled decoded buffers | Per retained metadata table and per operation, respectively. |
+| 256 faces, 4,096 tables per face, 4,096 records per `name` table | Traversal of collections, directories and source records. |
+| 1,000× expansion, 64 MiB MTX output, 1 MiB extended XML at depth up to 32 | Compressed unit, MTX payload and decompressed XML respectively. |
+| 16 license documents, 1 MiB each, 4 MiB total | Combined license report. Up to 64 bindings per document and 16,384 candidate conflict comparisons per report. |
 
-- [API and usage](docs/api.md)
-- [Formats and metadata](docs/formats.md)
-- [Statuses and diagnostics](docs/diagnostics.md)
-- [License analysis and evidence](docs/licensing.md)
-- [CLI recipes and dotnet tool installation](docs/cli-recipes.md)
-- [Command-line behavior](docs/cli.md)
-- [Processing untrusted fonts](docs/security.md)
-- [Architecture](docs/architecture.md)
-- [Testing and validation scope](docs/testing.md)
-- [Continuous integration](docs/ci.md)
-- [Release preparation](docs/release.md)
-- [Contributing](CONTRIBUTING.md)
+Limits are shared across recovered faces within a container where applicable. Use `FontReadOptions.Limits` in .NET or `--max-input-bytes` for the CLI's input cap. Inspect `FM_LIMIT_EXCEEDED` and its `limitReason` for the budget that stopped reader work. [All reader defaults and accounting](docs/api.md#limits) · [License report budgets](docs/api.md#combined-license-evidence)
 
-## License
+Applications locate and extract embedded fonts, choose and associate external documents, escape untrusted strings for their output context, and set concurrency and input limits. Use OS-level worker limits where a hard deadline or process-memory ceiling is required. Reader cancellation is cooperative. [Processing untrusted fonts](docs/security.md)
 
-Font.Metadata is a personal project by [Dmitry Garavsky](https://github.com/DmitryGaravsky/).
+`Complete` covers extraction of the supported metadata. Glyph rendering and shaping, outline reconstruction, full font validation, cryptographic authentication and embedded-font discovery are outside that scope. Coverage measures one Unicode mapping and excludes variation sequences. Axis inspection covers design axes, with named instances and variation programs outside that scope. [Format validation boundaries](docs/formats.md#validation-boundaries)
 
-Copyright (c) 2026 Dmitry Garavsky. Font.Metadata, Font.Metadata.Spdx and Font.Metadata.Tool are licensed under the [MIT License](LICENSE).
+## Packages and requirements
+
+| Package | 1.2.0 contents and dependencies |
+| --- | --- |
+| [Font.Metadata](https://www.nuget.org/packages/Font.Metadata/) | Reader, metadata and diagnostics, and name-based license hints in `Fonts.Metadata`. No NuGet runtime dependencies. |
+| [Font.Metadata.Spdx](https://www.nuget.org/packages/Font.Metadata.Spdx/) | SPDX, external-document and combined evidence APIs. Declares `Font.Metadata` version `1.2.0` (NuGet minimum, inclusive) and exactly `Spdx.Expressions` `[1.1.1]`. |
+| [Font.Metadata.Tool](https://www.nuget.org/packages/Font.Metadata.Tool/) | `font-metadata` tool with no separate NuGet dependencies. Bundles the 1.2.0 reader and adapter, `Spdx.Expressions` 1.1.1 and its notices. Accepts file paths and binary stdin, with plain or JSON reports. |
+
+All three packages target `net10.0`. Use a stable .NET 10 SDK to build or install the tool. The tool and the [portable CLI](docs/release.md#release-flow) run with the .NET 10 runtime on Windows, Linux and macOS. Add the reader with `dotnet add package Font.Metadata --version 1.2.0` in a .NET 10 project. [CLI recipes](docs/cli-recipes.md) · [Library usage](docs/api.md)
+
+See [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases), the package registries above and [CI runs](https://github.com/DmitryGaravsky/Font.Metadata/actions/workflows/ci.yml) for live distribution and verification status.
+
+## Compatibility and verification
+
+The 1.x library compatibility contract starts at 1.0.0 for supported .NET 10 callers. CLI consumers should check `schemaVersion: 1`, use stable fields and diagnostic codes, and tolerate additional optional fields. [API compatibility](docs/api.md#compatibility-and-evolution) · [CLI reference](docs/cli.md) · [Inspect JSON Schema](docs/cli.schema.json)
+
+Run `pwsh -File eng/verify.ps1` for the full local pipeline. It builds, runs tests and checks package consumers and the portable CLI. See [testing and dated validation results](docs/testing.md), [architecture](docs/architecture.md), [CI](docs/ci.md), [release preparation](docs/release.md) and [contributing](CONTRIBUTING.md).
+
+Font.Metadata is a personal project by [Dmitry Garavsky](https://github.com/DmitryGaravsky). All three packages use the [MIT License](LICENSE).

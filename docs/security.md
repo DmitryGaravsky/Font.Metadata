@@ -23,6 +23,7 @@ Configure `FontReadOptions.Limits` for the application's workload. The [API limi
 | WOFF2 structure | `MaxWoff2Tables`, `MaxWoff2TableReferences` |
 | Controlled decoded buffers | `MaxRetainedDecodedBytes` |
 | Extended WOFF metadata | `MaxXmlMetadataBytes`, `MaxXmlDepth` |
+| Optional face sections | `MaxTotalCmapWork`, `MaxTotalUnicodeRanges`, `MaxTotalVariationAxes` |
 
 Per-face and per-table limits retain their documented scope; they are not a single global count of all objects. Total budgets remain shared across faces and EOT main/EUDC within one read operation. Recovery does not reset consumed work, and failed decode attempts are counted. Exact shared metadata can be reused within the operation.
 
@@ -34,7 +35,7 @@ A limit diagnostic is an incomplete-processing outcome, not evidence that the en
 
 ## Cancellation and process isolation
 
-Cancellation is cooperative during reading and decoding. A synchronous stream read must return before the reader can observe cancellation. The asynchronous reader passes the token to each read, including the limit probe. The CLI uses this path for font files and binary stdin. Interrupting a pending asynchronous read depends on the underlying I/O. See [CLI cancellation](cli.md) and the [API contract](api.md).
+Cancellation is cooperative during reading and decoding. A synchronous stream read must return before the reader can observe cancellation. The asynchronous reader passes the token to each read, including the limit probe. The CLI uses this path for font files and binary stdin. Interrupting a pending asynchronous read depends on the underlying I/O. See [CLI cancellation](cli.md#cancellation-and-memory) and the [API contract](api.md#inputs-and-resource-ownership).
 
 Applications that require enforced time or memory limits should run inspection in a separate worker process, apply operating-system limits and terminate the process tree when a deadline is exceeded. Cancellation and library budgets complement those controls; they do not replace them.
 
@@ -46,14 +47,14 @@ Decoded names, URLs, license strings and diagnostic context remain untrusted tex
 
 The CLI escapes input-controlled text in plain reports and uses JSON escaping for machine-readable output. It does not follow metadata URLs or create terminal hyperlinks. Applications using the library own their presentation and any subsequent network access.
 
-License analysis is a separate operation on decoded name records. It performs no network or file access and does not establish ownership, license authenticity, or permission to use or redistribute a font. See [License analysis](licensing.md).
+License analysis is a separate operation over available font metadata and any external documents explicitly supplied to the SPDX adapter. The library analyzers work offline on caller-provided data. Applications establish document bindings and review license claims, authenticity and permission to use or redistribute a font. See [name analysis](licensing.md) and [combined license evidence](api.md#combined-license-evidence).
 
 `Complete` means complete extraction of supported metadata. It is not a trust decision, an authenticity check, or approval to pass the file to a renderer.
 
 ## Verification scope
 
-Repository tests cover malformed fixtures, deterministic mutations, recovery, resource limits, allocation regressions and cancellation. Package checks exercise the distributed API and CLI artifacts. These checks do not establish exhaustive fuzzing coverage or an independent security audit.
+Repository tests cover malformed fixtures, deterministic mutations, recovery, resource limits, allocation regressions and cancellation. Package checks exercise packages produced by the tested revision and their portable CLI. Coverage is limited to the checked inputs and behaviors.
 
-Independent validation of 45 reviewed samples, including scoped FontTools/OTS comparisons, completed without confirmed product defects. A separate bounded Windows campaign passed 62 reviewed contract/boundary checks and observed no execution failures in 256 deterministic mutations under an enforced Job Object memory cap and timeout. Job isolation was also tested with controlled parent/child allocation and termination failures. These are single-host observations, not exhaustive or coverage-guided fuzzing; the resource controls do not isolate filesystem or network authority and the results do not establish security or performance guarantees. The initial research cycle is complete with these limitations. Further checks are triggered by releases or relevant changes; see [Testing](testing.md#independent-validation) for the evaluated package, environment and coverage limits.
+The independent validation cycle that concluded on 2026-11-13 evaluated the 0.1.0-dev package against 45 reviewed samples with scoped FontTools/OTS comparisons. A subsequent Windows campaign on the same package exercised 62 reviewed contract and boundary profiles and 256 deterministic mutations under a Job Object memory cap and timeout. The observations apply to that package and host. See [Testing](testing.md#independent-validation) for artifact identity, results and coverage limits.
 
 Header tables use the existing per-table, decompression and retained-memory limits. An input that reaches a budget while reading additional metadata can report Partial. Inventory entries require bounded directory traversal and no additional decoded bytes. Their count is bounded by the face and table limits, including the WOFF2 global dictionary and reference limits.

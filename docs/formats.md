@@ -6,11 +6,11 @@
 | --- | --- | --- |
 | SFNT | 0x00010000, OTTO, true, typ1 | One face with name, OS/2, head and maxp metadata |
 | TTC/OTC | ttcf, version 1.0 or 2.0 | Faces in source order; shared table support |
-| WOFF | wOFF | Independent raw or zlib-compressed name, OS/2, head and maxp tables |
-| WOFF2 | wOF2 | Single fonts and collections with shared tables in a streamed Brotli payload, including name, OS/2, head and maxp |
+| WOFF | wOFF | Independent raw or zlib-compressed name, OS/2, head and maxp tables, plus extended XML when present |
+| WOFF2 | wOF2 | Single fonts and collections with shared tables in a streamed Brotli payload, including name, OS/2, head and maxp, plus one extended XML source per container when present |
 | EOT | Versions 0x00010000, 0x00020001, 0x00020002 at byte 8; magic 0x504C at byte 34, little-endian | Separate header; main/EUDC SFNT/CTF, raw/XOR/MTX with LZCOMP and optional RLE |
 
-All five readers expose an optional per-face table inventory in directory order. Collections report the declarations referenced by each face.
+All five readers expose an optional per-face table inventory in directory order and support the optional cmap and fvar reads. Collections report the declarations referenced by each face. See the [field map](../README.md#where-each-field-comes-from) for the reported values.
 
 Recognition only identifies a candidate container; a recognizable truncated header may fail parsing. Inputs without a recognized leading signature return `NotRecognized`. File extensions do not select a parser.
 

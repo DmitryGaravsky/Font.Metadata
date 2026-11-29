@@ -20,7 +20,7 @@ Replace sample filenames with your files. Shell-neutral command blocks use ordin
 
 Use the .NET 10 SDK for `dotnet tool` installation and restore. Execution requires the .NET 10 runtime, which the SDK includes. The package supports Windows, Linux and macOS and includes the reader, SPDX adapter and offline SPDX runtime dependency.
 
-In the published-package examples, replace `<version>` with an available release version, including its prerelease suffix when applicable. A configured release workflow does not establish that a public package exists. Before publication, use the source-build recipe below.
+In the published-package examples, replace `<version>` with an available release version, including its prerelease suffix when applicable. For 1.2.0 distribution status, check the [tool registry](https://www.nuget.org/packages/Font.Metadata.Tool/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases). Use the source-build recipe to try a checkout.
 
 ### Global command
 
@@ -57,22 +57,69 @@ For a private or local package feed, add `--add-source <feed>` to install/restor
 
 ### Build and install from source
 
-From the Font.Metadata repository root, with fresh package and tool directories:
+From the Font.Metadata repository root, with fresh package and tool directories and PowerShell 7:
 
-```shell
+```powershell
 pwsh -File eng/verify.ps1 -Version 1.2.0 -PackageDirectory artifacts/local-packages
-dotnet tool install --tool-path artifacts/local-tool --source artifacts/local-packages Font.Metadata.Tool --version 1.2.0
+dotnet tool install Font.Metadata.Tool --tool-path artifacts/local-tool --source artifacts/local-packages --version 1.2.0
 ./artifacts/local-tool/font-metadata --help
 ./artifacts/local-tool/font-metadata inspect Example.woff2 --format json
 ```
 
-`1.2.0` is the current default in `Directory.Build.props`. If you override `Version` when packing, use the same version when installing. Reinstalling a development version can reuse a cached package. `--add-source` adds a feed without giving it precedence over other feeds.
+`1.2.0` is the default in `Directory.Build.props` for this version. If you override `Version` when packing, use the same version when installing. Use a fresh NuGet package cache when comparing builds that use the same version. The .NET 10 SDK's `--source` option selects the local feed exclusively.
 
-To use a downloaded `.nupkg`, put it in a directory and pass that directory to `--add-source`. No public package is required. For an installed local tool, use `dotnet tool run font-metadata --` in place of `font-metadata` in the recipes below; for a custom tool directory, use its executable path.
+To install from a downloaded tool `.nupkg`, put it in a directory and pass that directory to `--source`. For a manifest-installed tool, use `dotnet tool run font-metadata --` in place of `font-metadata` in the recipes below. For a custom tool directory, use its absolute executable path so it resolves when a recipe changes directories.
 
 Source builds restore Spdx.Expressions 1.1.1 from nuget.org. See [SPDX dependency verification](spdx.md#build-and-verification).
 
 See Microsoft's documentation for [tool installation](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-install) and [local tool invocation](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-run).
+
+## Reproduce the Liberation Sans report
+
+Use PowerShell 7.4 or later for byte-preserving native stdout redirection and `font-metadata` 1.2.0. The example uses Liberation Sans Regular as distributed in [Apache PDFBox 3.0.3 on Maven Central](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). It extracts the published JAR member as-is and checks the SHA-256 of both the archive and the font. The CLI receives the basename so `source.path` in the [reference report](examples/cli-liberation-sans.json) is independent of the working directory. The final step normalizes line endings to match the repository copy.
+
+```powershell
+$work = New-Item -ItemType Directory -Force artifacts/inspect-liberation-sans
+$jar = Join-Path $work.FullName 'pdfbox-3.0.3.jar'
+Invoke-WebRequest 'https://repo.maven.apache.org/maven2/org/apache/pdfbox/pdfbox/3.0.3/pdfbox-3.0.3.jar' -OutFile $jar -ErrorAction Stop
+if ((Get-FileHash $jar -Algorithm SHA256).Hash -ne '5BE38D2EC81691B05D535EB720DE4DC566C5D07E5A04731FA00668D153A8B4A6') {
+    throw 'Unexpected PDFBox archive SHA-256.'
+}
+$font = Join-Path $work.FullName 'LiberationSans-Regular.ttf'
+$zip = [IO.Compression.ZipFile]::OpenRead($jar)
+try {
+    $member = $zip.GetEntry('org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf')
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($member, $font, $true)
+} finally {
+    $zip.Dispose()
+}
+if ((Get-FileHash $font -Algorithm SHA256).Hash -ne '76D04C18EA243F426B7DE1F3AD208E927008F961DC5945E5AAD352D0DFDE8EE8') {
+    throw 'Unexpected Liberation Sans SHA-256.'
+}
+Push-Location $work.FullName
+try {
+    font-metadata inspect LiberationSans-Regular.ttf --format json --include-name-records --include-table-inventory --include-variation-axes --include-unicode-coverage --license-evidence > cli-liberation-sans.json
+    if ($LASTEXITCODE -ne 0) { throw "Unexpected inspection exit code $LASTEXITCODE." }
+} finally {
+    Pop-Location
+}
+$report = Join-Path $work.FullName 'cli-liberation-sans.json'
+$json = [IO.File]::ReadAllText($report)
+[IO.File]::WriteAllText($report, $json.Replace("`r`n", "`n"))
+```
+
+The expected report has one complete face. Its `licenseEvidence.nameSources` records contain the embedded SIL Open Font License indication. For the same font with scoped evidence from the JAR's LICENSE and NOTICE, see the [CycloneDX example](examples/font-sca/README.md#reproduce-with-pdfbox-303).
+
+### Reproduce a potential conflict
+
+In the same working directory as the extracted font, create a synthetic declaration and bind it to face 0:
+
+```powershell
+Set-Content Demo-LICENSE.txt 'SPDX-License-Identifier: MIT' -Encoding utf8NoBOM
+font-metadata inspect LiberationSans-Regular.ttf --format json --license-evidence --license-document license face:container:0 all Demo-LICENSE.txt > conflict.json
+```
+
+The report contains two potential conflicts, one for each `OFL-1.1` hint from the Macintosh and Windows name records paired with the same synthetic `MIT` declaration. Each pair points to its original evidence. This command exits 0. The synthetic declaration demonstrates conflict reporting and has no licensing authority over the font.
 
 ## Inspect names and attribution
 
@@ -106,6 +153,7 @@ Inspect `licenseAnalysis.isSourceComplete` and the face's `nameTableStatus` when
 From the repository root, inspect the supplied [398-byte EOT example](examples/Recovery.eot). Its main face is unreadable and its EUDC face survives. The CLI returns exit code 1 and a complete JSON report. In PowerShell 7:
 
 ```powershell
+$PSNativeCommandUseErrorActionPreference = $false
 $json = font-metadata inspect docs/examples/Recovery.eot --format json
 if($LASTEXITCODE -ne 1) { throw 'Expected a partial inspection for this example.' }
 $report = ($json -join [Environment]::NewLine) | ConvertFrom-Json
