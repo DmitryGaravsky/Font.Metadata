@@ -24,6 +24,8 @@ Read names, attribution and declared license information from **TrueType/OpenTyp
 
 These capabilities support font catalogs, attribution reviews and metadata collection for audit or SBOM pipelines. Font.Metadata supplies font facts and license evidence; the consuming application owns policy decisions and SBOM generation.
 
+The [CycloneDX 1.6 SCA example](docs/examples/font-sca/README.md) shows a standalone consumer using the 1.2.0 packages to produce a BOM with file hashes and traceable license evidence.
+
 ## Asynchronous input in 1.2.0
 
 Use `InspectAsync` and `ReadAsync` with a readable stream or `InspectFileAsync` and `ReadFileAsync` with a path. The methods await input reads and use the same buffered parser, limits and diagnostics as the synchronous API. The CLI uses this input path for font files and binary stdin. For distribution status, see [NuGet](https://www.nuget.org/packages/Font.Metadata/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases).

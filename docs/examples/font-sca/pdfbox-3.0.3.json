@@ -1,0 +1,24 @@
+{
+  "fontIdentity": "pdfbox-3.0.3.jar!/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf",
+  "documents": [
+    {
+      "path": "META-INF/LICENSE",
+      "identity": "pdfbox-3.0.3.jar!/META-INF/LICENSE",
+      "kind": "license",
+      "bindings": [
+        {
+          "scope": "face",
+          "faceSource": "container",
+          "faceIndex": 0,
+          "section": { "start": 17148, "length": 4693 },
+          "basis": "The Liberation Fonts section of the PDFBox 3.0.3 LICENSE (lines 315–410) covers the bundled Liberation Sans face."
+        }
+      ]
+    },
+    {
+      "path": "META-INF/NOTICE",
+      "identity": "pdfbox-3.0.3.jar!/META-INF/NOTICE",
+      "kind": "notice"
+    }
+  ]
+}
