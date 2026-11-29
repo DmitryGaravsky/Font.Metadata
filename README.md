@@ -1,6 +1,12 @@
 # Font.Metadata
 
 [![Build and test (main)](https://github.com/DmitryGaravsky/Font.Metadata/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/DmitryGaravsky/Font.Metadata/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![License](https://img.shields.io/github/license/DmitryGaravsky/Font.Metadata)](https://github.com/DmitryGaravsky/Font.Metadata/blob/main/LICENSE)
+[![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4)](https://github.com/DmitryGaravsky/Font.Metadata/blob/main/Font.Metadata/Font.Metadata.csproj)
+
+[![Font.Metadata on NuGet](https://img.shields.io/nuget/v/Font.Metadata?label=Font.Metadata)](https://www.nuget.org/packages/Font.Metadata/)
+[![Font.Metadata.Spdx on NuGet](https://img.shields.io/nuget/v/Font.Metadata.Spdx?label=Font.Metadata.Spdx)](https://www.nuget.org/packages/Font.Metadata.Spdx/)
+[![Font.Metadata.Tool on NuGet](https://img.shields.io/nuget/v/Font.Metadata.Tool?label=Font.Metadata.Tool)](https://www.nuget.org/packages/Font.Metadata.Tool/)
 
 Font.Metadata 1.2.0 reads font metadata and collects license evidence for catalogs, attribution reviews and software inventories. The .NET 10 library and CLI work offline after installation and inspect font bytes directly, without installing the font or loading a rendering engine.
 
