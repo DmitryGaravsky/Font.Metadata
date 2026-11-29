@@ -140,7 +140,11 @@ try {
 "@)
     [IO.File]::WriteAllText((Join-Path $consumer 'Program.cs'), @'
 using System;
+using System.IO;
+using System.IO.Pipes;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Fonts.Metadata;
 AppContext.SetSwitch("System.IO.Compression.UseStrictValidation", bool.Parse(args[1]));
 const string UnexpectedAssemblyMessage = "Unexpected assembly identity.";
@@ -227,6 +231,66 @@ catch(FontReadException exception) {
         throw new Exception(LostPartialMetadataMessage);
 }
 Console.WriteLine(ReaderVerifiedMessage);
+const string AsyncReaderFailureMessage = "Packaged async input failed its metadata, limit, ownership or cancellation contract.";
+var exactLimit = new FontReadOptions { Limits = new FontReadLimits { MaxInputBytes = valid.Length } };
+byte[] oversizedInput = [0xff, .. valid, 0xff, 0xff];
+using(var input = new ChunkedInput(oversizedInput, 3)) {
+    input.Position = 1;
+    FontInspectionResult limited = await FontMetadataReader.InspectAsync(input, exactLimit);
+    if(limited.Status != FontReadStatus.Failed || limited.Diagnostics[0].LimitReason != nameof(FontReadLimits.MaxInputBytes) ||
+        input.AsyncBytesRead != valid.Length + 1 || input.Position != 1 || !input.CanRead)
+        throw new Exception(AsyncReaderFailureMessage);
+}
+using(var input = new ChunkedInput(valid, 3)) {
+    FontMetadata complete = await FontMetadataReader.ReadAsync(input, exactLimit);
+    if(complete.Faces[0].FamilyName != "A" || input.AsyncBytesRead != valid.Length || input.Position != 0 || !input.CanRead)
+        throw new Exception(AsyncReaderFailureMessage);
+}
+string fontPath = Path.GetTempFileName();
+try {
+    File.WriteAllBytes(fontPath, valid);
+    FontInspectionResult complete = await FontMetadataReader.InspectFileAsync(fontPath, exactLimit);
+    FontMetadata strict = await FontMetadataReader.ReadFileAsync(fontPath, exactLimit);
+    if(complete.Status != FontReadStatus.Complete || strict.Faces[0].FamilyName != "A")
+        throw new Exception(AsyncReaderFailureMessage);
+    File.WriteAllBytes(fontPath, damaged);
+    try {
+        await FontMetadataReader.ReadFileAsync(fontPath);
+        throw new Exception(UnexpectedStrictSuccessMessage);
+    }
+    catch(FontReadException exception) {
+        if(exception.Result.Status != FontReadStatus.Partial || exception.Result.Faces[0].FamilyName != "A")
+            throw new Exception(LostPartialMetadataMessage);
+    }
+    using(var exclusive = File.Open(fontPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+        if(exclusive.Length != damaged.Length)
+            throw new Exception(AsyncReaderFailureMessage);
+    }
+}
+finally {
+    File.Delete(fontPath);
+}
+string pipeName = "font-package-" + Guid.NewGuid().ToString("N");
+using(var server = new NamedPipeServerStream(pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+using(var client = new NamedPipeClientStream(".", pipeName, PipeDirection.In, PipeOptions.Asynchronous))
+using(var cancellation = new CancellationTokenSource()) {
+    Task connected = server.WaitForConnectionAsync();
+    await client.ConnectAsync(5000);
+    await connected;
+    Task<FontInspectionResult> pending = FontMetadataReader.InspectAsync(client, cancellationToken: cancellation.Token);
+    if(pending.IsCompleted)
+        throw new Exception(AsyncReaderFailureMessage);
+    cancellation.Cancel();
+    try {
+        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        throw new Exception(AsyncReaderFailureMessage);
+    }
+    catch(OperationCanceledException exception) when(exception.CancellationToken == cancellation.Token) {
+        if(!client.IsConnected)
+            throw new Exception(AsyncReaderFailureMessage);
+    }
+}
+Console.WriteLine("All four packaged async reader methods, short reads, input limits, ownership and pending cancellation verified.");
 // Independent wire vectors: MIT in name ID 13; then MIT followed by an invalid UTF-16 record.
 byte[] licensed = Convert.FromHexString("0001000000010010000000006E616D65000000000000001C00000018000000010012000300010409000D00060000004D00490054");
 byte[] partialLicense = Convert.FromHexString("0001000000010010000000006E616D65000000000000001C0000002600000002001E000300010409000D00060000000300010409000E00020006004D00490054D800");
@@ -281,6 +345,15 @@ if(fragment.Origin != FontLicenseDocumentOrigin.SpdxDeclaration ||
     fragment.SourceText != document.Substring(fragment.SourceStart, fragment.SourceLength) ||
     fragment.ExpressionStart != document.IndexOf("MIT OR", StringComparison.Ordinal))
     throw new Exception(IncorrectEvidenceMessage);
+var noticeBytes = System.Text.Encoding.UTF8.GetBytes(document);
+var inputDocument = new FontLicenseDocumentInput("fixture/NOTICE", FontLicenseDocumentKind.Notice, noticeBytes,
+    new FontLicenseDocumentBinding(FontLicenseScope.ForFace(FontFaceSource.Container, 0)));
+var summary = FontLicenseReportAnalyzer.Analyze(FontMetadataReader.Inspect(licensed), registry, [inputDocument]);
+if(!summary.IsSourceComplete || !summary.IsAnalysisComplete || summary.Conflicts.Count != 0 ||
+    summary.NameSources[0].SpdxAnalysis.Declarations[0].ExpressionText != "MIT" ||
+    summary.Documents[0].Evidence[0].BindingIndexes[0] != 0 || summary.Documents[0].Text != document ||
+    summary.Documents[0].Sha256 != Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(noticeBytes)))
+    throw new Exception("Packaged summary lost external provenance or altered the declared SPDX choice.");
 // Web-container consumers compile the additive API and exercise real packaged readers.
 const string WebContractFailureMessage = "Packaged web-font metadata contract failed.";
 var webLimits = new FontReadLimits {
@@ -333,6 +406,39 @@ foreach(int chunkSize in new[] { 1, 7, 4096 }) {
     }
 }
 Console.WriteLine("Packaged WOFF/WOFF2/EOT, provenance, budgets and strict zlib completion verified.");
+const string XmlContractFailureMessage = "Packaged extended WOFF XML contract failed.";
+byte[] originalXml = "<metadata version='1.0'><license id='publisher'><text lang='en'>Terms</text></license></metadata>"u8.ToArray();
+var xmlOptions = new FontReadOptions {
+    Limits = new FontReadLimits { MaxXmlMetadataBytes = originalXml.Length, MaxXmlDepth = 3 }
+};
+foreach(bool brotli in new[] { false, true }) {
+    byte[] webInput = brotli ? woff2 : MakeWoff(paddedName);
+    byte[] compressed = CompressBytes(originalXml, brotli);
+    int start = (webInput.Length + 3) & ~3;
+    var expanded = new byte[start + compressed.Length];
+    webInput.CopyTo(expanded, 0);
+    compressed.CopyTo(expanded, start);
+    Write32(expanded, 8, (uint)expanded.Length);
+    int field = brotli ? 28 : 24;
+    Write32(expanded, field, (uint)start);
+    Write32(expanded, field + 4, (uint)compressed.Length);
+    Write32(expanded, field + 8, (uint)originalXml.Length);
+    var metadata = FontMetadataReader.Read(expanded, xmlOptions);
+    if(metadata.XmlMetadata is not { Status: FontSectionStatus.Complete, XmlBytes: { } bytes,
+            Fields: [{ Element: "license", Id: "publisher", Values: [{ Language: "en", Value: "Terms" }] }] } ||
+        !System.Linq.Enumerable.SequenceEqual(bytes, originalXml) ||
+        FontMetadataReader.Read(expanded).XmlMetadata?.Status != FontSectionStatus.Complete ||
+        FontMetadataReader.Read(webInput).XmlMetadata?.Status != FontSectionStatus.Missing)
+        throw new Exception(XmlContractFailureMessage);
+    // Truncation excludes source bytes while preserving the independent face.
+    Write32(expanded, 8, (uint)(expanded.Length - 1));
+    Write32(expanded, field + 4, (uint)(compressed.Length - 1));
+    var truncated = FontMetadataReader.Inspect(expanded.AsSpan(0, expanded.Length - 1));
+    if(truncated.Status != FontReadStatus.Partial || truncated.Faces[0].NameTableStatus != FontSectionStatus.Complete ||
+        truncated.Metadata?.XmlMetadata is not { Status: FontSectionStatus.Invalid, XmlBytes: null })
+        throw new Exception(XmlContractFailureMessage);
+}
+Console.WriteLine("Packaged WOFF and WOFF2 extended metadata verified.");
 static byte[] CompressBytes(byte[] bytes, bool brotli) {
     using(var output = new System.IO.MemoryStream()) {
         using(System.IO.Stream encoder = brotli
@@ -409,11 +515,18 @@ sealed class ChunkedInput : System.IO.MemoryStream {
     internal ChunkedInput(byte[] input, int chunkSize) : base(input, false) {
         this.chunkSize = chunkSize;
     }
+    internal int AsyncBytesRead { get; private set; }
     public override int Read(byte[] buffer, int offset, int count) {
         return base.Read(buffer, offset, Math.Min(count, chunkSize));
     }
     public override int Read(Span<byte> buffer) {
         return base.Read(buffer.Slice(0, Math.Min(buffer.Length, chunkSize)));
+    }
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        int count = base.Read(buffer.Span.Slice(0, Math.Min(buffer.Length, chunkSize)));
+        AsyncBytesRead += count;
+        return ValueTask.FromResult(count);
     }
 }
 

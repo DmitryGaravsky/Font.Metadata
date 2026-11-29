@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using Spdx.Expressions;
@@ -30,6 +31,8 @@ namespace Fonts.Metadata.Tool {
                 writer.WriteBoolean("includeVariationAxes", true);
             if(Options.AnalyzeSpdx)
                 writer.WriteBoolean("analyzeSpdx", true);
+            if(Options.LicenseEvidence)
+                writer.WriteBoolean("licenseEvidence", true);
             writer.WriteEndObject();
             if(Options.AnalyzeSpdx)
                 WriteSpdxContext();
@@ -58,6 +61,8 @@ namespace Fonts.Metadata.Tool {
                     WriteDiagnostic(diagnostic);
             }
             writer.WriteEndArray();
+            if(result.LicenseEvidence is { } report)
+                WriteLicenseEvidence(report);
             writer.WriteEndObject();
             writer.Flush();
         }
@@ -82,6 +87,8 @@ namespace Fonts.Metadata.Tool {
             }
             else
                 writer.WriteNullValue();
+            if(metadata.XmlMetadata is { } xml)
+                WriteXmlMetadata(xml);
             writer.WriteStartArray("faces");
             foreach(var face in metadata.Faces) {
                 Checkpoint();
@@ -132,6 +139,44 @@ namespace Fonts.Metadata.Tool {
                 writer.WriteEndObject();
                 Checkpoint();
             }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        void WriteXmlMetadata(FontXmlMetadata xml) {
+            Checkpoint();
+            writer.WriteStartObject("xmlMetadata");
+            writer.WriteString("status", ReportValues.Section(xml.Status));
+            if(xml.XmlBytes is { } bytes)
+                writer.WriteBase64String("xmlBase64", bytes.ToArray());
+            else
+                writer.WriteNull("xmlBase64");
+            writer.WriteStartArray("fields");
+            foreach(var field in xml.Fields)
+                WriteXmlField(field);
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        void WriteXmlField(FontXmlMetadata.Field field) {
+            Checkpoint();
+            writer.WriteStartObject();
+            writer.WriteString("element", field.Element);
+            writer.WriteString("id", field.Id);
+            writer.WriteString("url", field.Url);
+            writer.WriteString("name", field.Name);
+            writer.WriteString("role", field.Role);
+            writer.WriteString("direction", field.Direction);
+            writer.WriteStartArray("values");
+            foreach(var text in field.Values) {
+                Checkpoint();
+                writer.WriteStartObject();
+                writer.WriteString("language", text.Language);
+                writer.WriteString("value", text.Value);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteStartArray("credits");
+            foreach(var credit in field.Credits)
+                WriteXmlField(credit);
             writer.WriteEndArray();
             writer.WriteEndObject();
         }

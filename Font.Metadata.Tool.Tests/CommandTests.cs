@@ -44,6 +44,37 @@ namespace Fonts.Metadata.Tool.Tests {
             Assert.That(inventory.GetProperty("entries")[0].GetProperty("tag").GetString(), Is.EqualTo("cvt "));
         }
         [Test]
+        public async Task XmlMetadataIsAContainerFieldInOrdinaryJsonVersionOneReports() {
+            byte[] document = "<metadata version='1.0'><license id='example'><text xml:lang='en'>Terms</text></license></metadata>"u8.ToArray();
+            byte[] woff2 = Woff2([new Table("name", NameData("One")), new Table("name", NameData("Two"))], [[0], [1]]);
+            string path = Save(WithXmlBlock(woff2, Compress(document, true), document.Length, true));
+            string missingPath = Save(woff2, "without-xml.woff2");
+            var withXml = await ToolProcess.Run(["inspect", path, "--format", "json"]);
+            var withoutXml = await ToolProcess.Run(["inspect", missingPath, "--format", "json"]);
+            Assert.That(withXml.Code, Is.Zero);
+            Assert.That(withoutXml.Code, Is.Zero);
+            Assert.That(withXml.Json().GetProperty("schemaVersion").GetInt32(), Is.EqualTo(1));
+            var metadata = First(withXml).GetProperty("metadata");
+            var baseline = First(withoutXml).GetProperty("metadata");
+            Assert.That(baseline.GetProperty("xmlMetadata").GetProperty("status").GetString(), Is.EqualTo("missing"));
+            Assert.That(metadata.GetProperty("faces").GetRawText(), Is.EqualTo(baseline.GetProperty("faces").GetRawText()));
+            var section = metadata.GetProperty("xmlMetadata");
+            Assert.That(section.GetProperty("status").GetString(), Is.EqualTo("complete"));
+            Assert.That(section.GetProperty("xmlBase64").GetBytesFromBase64(), Is.EqualTo(document));
+            Assert.That(section.GetProperty("fields")[0].GetProperty("values")[0].GetProperty("language").GetString(), Is.EqualTo("en"));
+            var plain = await ToolProcess.Run(["inspect", path]);
+            Assert.That(plain.Output, Does.Contain("Extended XML metadata: complete").And.Contain("Language=\"en\": \"Terms\""));
+            byte[] malformed = "<metadata version='1.0'>"u8.ToArray();
+            var partial = await ToolProcess.Run(["inspect", "-", "--format", "json"],
+                WithXmlBlock(woff2, Compress(malformed, true), malformed.Length, true));
+            Assert.That(partial.Code, Is.EqualTo(1));
+            var result = First(partial);
+            Assert.That(result.GetProperty("status").GetString(), Is.EqualTo("partial"));
+            Assert.That(result.GetProperty("diagnostics")[0].GetProperty("code").GetString(), Is.EqualTo("FM_INVALID_XML_METADATA"));
+            Assert.That(result.GetProperty("metadata").GetProperty("xmlMetadata").GetProperty("xmlBase64").GetBytesFromBase64(),
+                Is.EqualTo(malformed));
+        }
+        [Test]
         public void JsonPreservesGlobalAndSectionLimitReasons() {
             byte[] data = Sfnt(("name", NameData()), ("fvar", new byte[16]));
             var inspection = FontMetadataReader.Inspect(data, new FontReadOptions {

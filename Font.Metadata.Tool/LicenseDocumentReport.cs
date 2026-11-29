@@ -69,7 +69,7 @@ namespace Fonts.Metadata.Tool {
             writer.WriteStartArray("evidence");
             foreach(var item in result.Analysis?.Evidence ?? ReadOnlyCollection<FontLicenseDocumentEvidence>.Empty) {
                 Checkpoint();
-                WriteEvidence(writer, item);
+                WriteEvidence(writer, item, Checkpoint);
             }
             writer.WriteEndArray();
             writer.WriteStartArray("diagnostics");
@@ -81,7 +81,7 @@ namespace Fonts.Metadata.Tool {
             writer.WriteEndObject();
             writer.Flush();
         }
-        void WriteEvidence(Utf8JsonWriter writer, FontLicenseDocumentEvidence item) {
+        internal static void WriteEvidence(Utf8JsonWriter writer, FontLicenseDocumentEvidence item, Action checkpoint) {
             writer.WriteStartObject();
             writer.WriteString("origin", Origin(item.Origin));
             writer.WriteString("identifier", item.Identifier);
@@ -92,10 +92,10 @@ namespace Fonts.Metadata.Tool {
             WriteNumber(writer, "expressionLength", item.ExpressionLength);
             writer.WriteString("expressionText", item.ExpressionText);
             writer.WriteString("parseStatus", item.ParseResult is { } parsed ? SpdxReportValues.Status(parsed.Status) : null);
-            SpdxJson.WriteDiagnostics(writer, "parseDiagnostics", item.ParseResult?.Diagnostics ?? ReadOnlyCollection<SpdxDiagnostic>.Empty, Checkpoint);
+            SpdxJson.WriteDiagnostics(writer, "parseDiagnostics", item.ParseResult?.Diagnostics ?? ReadOnlyCollection<SpdxDiagnostic>.Empty, checkpoint);
             writer.WritePropertyName("validation");
             if(item.ValidationResult is { } validation)
-                SpdxJson.WriteValidation(writer, validation, Checkpoint);
+                SpdxJson.WriteValidation(writer, validation, checkpoint);
             else
                 writer.WriteNullValue();
             writer.WriteEndObject();

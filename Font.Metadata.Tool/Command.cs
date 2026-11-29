@@ -11,6 +11,8 @@ namespace Fonts.Metadata.Tool {
         internal const string Usage = "Usage: font-metadata inspect <path> [<path> ...] [options]\n       font-metadata inspect - [options]\n       font-metadata inspect-license <path> [<path> ...] [--format plain|json]\n       font-metadata --help | --version";
         const string Help = "Font.Metadata.Tool\n" + Usage +
             "\nInspect options: --format plain|json (default: plain), --include-name-records, --include-unicode-coverage, --include-variation-axes, --include-table-inventory, --analyze-licenses, --analyze-spdx, --max-input-bytes <bytes>\n" +
+            "--license-evidence adds a combined report in JSON. For one font, repeat --license-document <license|notice> <scope> <all|start:length> <path>.\n" +
+            "Document scopes: unknown, container, face:<container|eotMain|eotEudc>:<index>, family:<name>. Ranges use UTF-16 offsets and lengths.\n" +
             "Use -- before literal paths beginning with '-'. Stdin '-' must be the only source.\n" +
             "Reads SFNT/TTC, WOFF, WOFF2 and EOT. No embedded search or directory traversal.\n" +
             "Design axes are shown for declared fvar tables. Use --include-variation-axes to report the status for every face.\n" +
@@ -38,7 +40,7 @@ namespace Fonts.Metadata.Tool {
                 return 130;
             }
             // Packaging faults must not be classified as source or output I/O failures.
-            var registry = options.AnalyzeSpdx || options.InspectLicense ? SpdxLicenseRegistry.Default : null;
+            var registry = options.AnalyzeSpdx || options.InspectLicense || options.LicenseEvidence ? SpdxLicenseRegistry.Default : null;
             try {
                 token.ThrowIfCancellationRequested();
                 int exitCode = await execute(options, registry);
@@ -79,6 +81,8 @@ namespace Fonts.Metadata.Tool {
                 IncludeTableInventory = options.IncludeTableInventory,
                 IncludeVariationAxes = true
             };
+            var reportOptions = new FontLicenseReportOptions();
+            var documents = await LicenseDocumentArgument.AcquireAsync(options.LicenseDocuments, reportOptions, token);
             using(ReportWriter writer = options.Json ?
                 new JsonReportWriter(output, options, token, registry) : new PlainReportWriter(output, options, token, registry)) {
                 writer.Begin();
@@ -86,6 +90,13 @@ namespace Fonts.Metadata.Tool {
                 foreach(var source in options.Sources) {
                     token.ThrowIfCancellationRequested();
                     SourceResult result = await InspectAsync(source, input, readOptions, token);
+                    if(options.LicenseEvidence && result.Inspection is { } inspection) {
+                        var evidence = FontLicenseReportAnalyzer.Analyze(inspection, registry!, documents, reportOptions, token);
+                        result = result with { LicenseEvidence = evidence };
+                        incomplete |= !evidence.IsSourceComplete || !evidence.IsAnalysisComplete;
+                        foreach(var document in evidence.Documents)
+                            ioError |= document.Status == FontLicenseDocumentSourceStatus.IoError;
+                    }
                     token.ThrowIfCancellationRequested();
                     ioError |= result.Error != null;
                     incomplete |= result.Inspection?.Status != FontReadStatus.Complete;
@@ -109,19 +120,19 @@ namespace Fonts.Metadata.Tool {
             try {
                 FontInspectionResult inspection;
                 if(source.Path == null) {
-                    inspection = await InspectInputAsync(input, options, token);
+                    inspection = await FontMetadataReader.InspectAsync(input, options, token);
                 }
                 else {
                     FileStream stream;
                     try {
-                        stream = File.OpenRead(source.Path);
+                        stream = new FileStream(source.Path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous);
                     }
                     catch(Exception exception)
                         when(exception is ArgumentException or NotSupportedException) {
                         return new SourceResult(source, null, exception.Message);
                     }
                     using(stream) {
-                        inspection = FontMetadataReader.Inspect(stream, options, token);
+                        inspection = await FontMetadataReader.InspectAsync(stream, options, token);
                     }
                 }
                 return new SourceResult(source, inspection, null);
@@ -131,27 +142,6 @@ namespace Fonts.Metadata.Tool {
                 return new SourceResult(source, null, exception.Message);
             }
         }
-        static async Task<FontInspectionResult> InspectInputAsync(Stream input, FontReadOptions options, CancellationToken token) {
-            int maximum = options.Limits.MaxInputBytes + 1;
-            using(var content = new MemoryStream()) {
-                byte[] buffer = new byte[Math.Min(BufferSize, maximum)];
-                while(content.Length < maximum) {
-                    token.ThrowIfCancellationRequested();
-                    int request = (int)Math.Min(buffer.Length, maximum - content.Length);
-                    int read = await input.ReadAsync(buffer.AsMemory(0, request), token);
-                    token.ThrowIfCancellationRequested();
-                    if(read == 0)
-                        break;
-                    int required = checked((int)content.Length + read);
-                    if(required > content.Capacity) {
-                        int capacity = (int)Math.Min(maximum, Math.Max((long)required, (long)content.Capacity * 2));
-                        content.Capacity = capacity;
-                    }
-                    content.Write(buffer, 0, read);
-                }
-                return FontMetadataReader.Inspect(content.GetBuffer().AsMemory(0, (int)content.Length), options, token);
-            }
-        }
     }
-    internal sealed record SourceResult(InputSource Source, FontInspectionResult? Inspection, string? Error);
+    internal sealed record SourceResult(InputSource Source, FontInspectionResult? Inspection, string? Error, FontLicenseReport? LicenseEvidence = null);
 }

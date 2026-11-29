@@ -40,6 +40,10 @@ namespace Fonts.Metadata {
         public int MaxWoff2TableReferences { get; init; } = 1048576;
         /// <summary>Maximum live controlled decoded-buffer capacities, LZ windows and XOR copies; not a total heap limit.</summary>
         public int MaxRetainedDecodedBytes { get; init; } = 64 * Mebibyte;
+        /// <summary>Inclusive maximum decompressed length in bytes of extended WOFF or WOFF2 XML.</summary>
+        public int MaxXmlMetadataBytes { get; init; } = Mebibyte;
+        /// <summary>Inclusive maximum XML element depth, counting the root as one.</summary>
+        public int MaxXmlDepth { get; init; } = 32;
         internal void Validate() {
             ValidateUnicodeCoverageLimits();
             ValidateVariationAxisLimits();
@@ -57,6 +61,8 @@ namespace Fonts.Metadata {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxWoff2Tables, nameof(MaxWoff2Tables));
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxWoff2TableReferences, nameof(MaxWoff2TableReferences));
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxRetainedDecodedBytes, nameof(MaxRetainedDecodedBytes));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxXmlMetadataBytes, nameof(MaxXmlMetadataBytes));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxXmlDepth, nameof(MaxXmlDepth));
             if(MaxInputBytes > Array.MaxLength - 1)
                 throw new ArgumentOutOfRangeException(nameof(MaxInputBytes));
         }

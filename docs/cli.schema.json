@@ -23,6 +23,9 @@
         "analyzeSpdx": {
           "const": true
         },
+        "licenseEvidence": {
+          "const": true
+        },
         "includeUnicodeCoverage": {
           "const": true
         },
@@ -568,6 +571,165 @@
         "eudcFontDataSize"
       ]
     },
+    "xmlMetadata": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "missing",
+            "invalid",
+            "notRead"
+          ]
+        },
+        "xmlBase64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "contentEncoding": "base64",
+          "contentMediaType": "application/xml"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/xmlMetadataField"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "xmlBase64",
+        "fields"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "complete"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "xmlBase64": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "fields": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "missing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "xmlBase64": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "xmlMetadataField": {
+      "type": "object",
+      "properties": {
+        "element": {
+          "enum": [
+            "uniqueid",
+            "vendor",
+            "credits",
+            "credit",
+            "description",
+            "license",
+            "copyright",
+            "trademark",
+            "licensee"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "language",
+              "value"
+            ]
+          }
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/xmlMetadataField"
+          }
+        }
+      },
+      "required": [
+        "element",
+        "id",
+        "url",
+        "name",
+        "role",
+        "direction",
+        "values",
+        "credits"
+      ]
+    },
     "metadata": {
       "type": "object",
       "properties": {
@@ -595,6 +757,9 @@
             }
           ]
         },
+        "xmlMetadata": {
+          "$ref": "#/$defs/xmlMetadata"
+        },
         "faces": {
           "type": "array",
           "items": {
@@ -607,7 +772,19 @@
         "eotHeaderStatus",
         "eot",
         "faces"
-      ]
+      ],
+      "dependentSchemas": {
+        "xmlMetadata": {
+          "properties": {
+            "format": {
+              "enum": [
+                "woff",
+                "woff2"
+              ]
+            }
+          }
+        }
+      }
     },
     "result": {
       "type": "object",
@@ -636,6 +813,7 @@
             }
           ]
         },
+        "licenseEvidence": { "$ref": "#/$defs/licenseEvidence" },
         "diagnostics": {
           "type": "array",
           "items": {
@@ -718,7 +896,372 @@
               }
             }
           }
+        },
+        {
+          "if": {"properties": {"status": {"const": "ioError"}}},
+          "then": {"not": {"required": ["licenseEvidence"]}}
         }
+      ]
+    },
+    "licenseEvidenceDiagnostic": {
+      "type": "object",
+      "properties": {
+        "code": {"type": "string"},
+        "message": {"type": "string"},
+        "bindingIndex": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]}
+      },
+      "required": ["code", "message", "bindingIndex"]
+    },
+    "licenseEvidenceScope": {
+      "type": "object",
+      "properties": {
+        "kind": {"enum": ["unknown", "container", "face", "family"]},
+        "faceSource": {"anyOf": [{"type": "string", "enum": ["container", "eotMain", "eotEudc"]}, {"type": "null"}]},
+        "faceIndex": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+        "familyName": {"type": ["string", "null"]}
+      },
+      "required": ["kind", "faceSource", "faceIndex", "familyName"],
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "face"}}},
+          "then": {
+            "properties": {
+              "faceSource": {"type": "string", "enum": ["container", "eotMain", "eotEudc"]},
+              "faceIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+            }
+          },
+          "else": {"properties": {"faceSource": {"type": "null"}, "faceIndex": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "family"}}},
+          "then": {"properties": {"familyName": {"type": "string", "minLength": 1}}},
+          "else": {"properties": {"familyName": {"type": "null"}}}
+        }
+      ]
+    },
+    "licenseEvidenceLocation": {
+      "type": "object",
+      "properties": {
+        "kind": {"enum": ["nameHint", "nameDeclaration", "xml", "document"]},
+        "sourceIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "evidenceIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "recognitionIndex": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+        "bindingIndex": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+        "scope": {"$ref": "#/$defs/licenseEvidenceScope"}
+      },
+      "required": ["kind", "sourceIndex", "evidenceIndex", "recognitionIndex", "bindingIndex", "scope"]
+    },
+    "licenseEvidenceDocument": {
+      "type": "object",
+      "properties": {
+        "identity": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["license", "notice"]},
+        "sourceStatus": {"enum": ["complete", "invalidUtf8", "limitExceeded", "ioError"]},
+        "isAnalysisComplete": {"type": "boolean"},
+        "sha256": {"anyOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+        "text": {"type": ["string", "null"]},
+        "undecodedBase64": {"anyOf": [{"type": "string", "contentEncoding": "base64"}, {"type": "null"}]},
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scope": {"$ref": "#/$defs/licenseEvidenceScope"},
+              "basis": {"type": ["string", "null"]},
+              "section": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "start": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                      "length": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+                    },
+                    "required": ["start", "length"]
+                  },
+                  {"type": "null"}
+                ]
+              }
+            },
+            "required": ["scope", "basis", "section"]
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fragment": {
+                "type": "object",
+                "required": [
+                  "origin",
+                  "identifier",
+                  "sourceStart",
+                  "sourceLength",
+                  "sourceText",
+                  "expressionStart",
+                  "expressionLength",
+                  "expressionText",
+                  "parseStatus",
+                  "parseDiagnostics",
+                  "validation"
+                ],
+                "properties": {
+                  "origin": {"enum": ["spdxDeclaration", "header", "fullText"]},
+                  "identifier": {"type": ["string", "null"]},
+                  "sourceStart": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                  "sourceLength": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+                  "sourceText": {"type": "string", "minLength": 1},
+                  "expressionStart": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+                  "expressionLength": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+                  "expressionText": {"type": ["string", "null"]},
+                  "parseStatus": {"enum": ["success", "invalidSyntax", "limitExceeded", null]},
+                  "parseDiagnostics": {"type": "array", "maxItems": 1, "items": {"$ref": "#/$defs/spdxDiagnostic"}},
+                  "validation": {"oneOf": [{"$ref": "#/$defs/spdxValidation"}, {"type": "null"}]}
+                },
+                "allOf": [
+                  {
+                    "if": {"properties": {"origin": {"const": "spdxDeclaration"}}},
+                    "then": {
+                      "properties": {
+                        "identifier": {"type": "null"},
+                        "expressionStart": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                        "expressionLength": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                        "expressionText": {"type": "string"},
+                        "parseStatus": {"type": "string"}
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "expressionStart": {"type": "null"},
+                        "expressionLength": {"type": "null"},
+                        "expressionText": {"type": "null"},
+                        "parseStatus": {"type": "null"}
+                      }
+                    }
+                  },
+                  {
+                    "if": {"properties": {"origin": {"const": "fullText"}}},
+                    "then": {"properties": {"identifier": {"type": "string", "minLength": 1}}}
+                  },
+                  {
+                    "if": {"properties": {"parseStatus": {"const": "success"}}},
+                    "then": {"properties": {"validation": {"$ref": "#/$defs/spdxValidation"}}},
+                    "else": {"properties": {"validation": {"type": "null"}}}
+                  },
+                  {
+                    "if": {"properties": {"parseStatus": {"enum": ["invalidSyntax", "limitExceeded"]}}},
+                    "then": {"properties": {"parseDiagnostics": {"minItems": 1}}},
+                    "else": {"properties": {"parseDiagnostics": {"maxItems": 0}}}
+                  }
+                ]
+              },
+              "bindingIndexes": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+              }
+            },
+            "required": ["fragment", "bindingIndexes"]
+          }
+        },
+        "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/licenseEvidenceDiagnostic"}},
+        "recognitionDiagnostic": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "sourceStart": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+                "sourceLength": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]}
+              },
+              "required": ["code", "message", "sourceStart", "sourceLength"]
+            },
+            {"type": "null"}
+          ]
+        }
+      },
+      "required": [
+        "identity",
+        "kind",
+        "sourceStatus",
+        "isAnalysisComplete",
+        "sha256",
+        "text",
+        "undecodedBase64",
+        "bindings",
+        "evidence",
+        "diagnostics",
+        "recognitionDiagnostic"
+      ],
+      "allOf": [
+        {
+          "if": {"properties": {"sourceStatus": {"const": "complete"}}},
+          "then": {
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "text": {"type": "string"},
+              "undecodedBase64": {"type": "null"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"sourceStatus": {"const": "invalidUtf8"}}},
+          "then": {
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "text": {"type": "null"},
+              "undecodedBase64": {"type": "string"},
+              "isAnalysisComplete": {"const": false},
+              "evidence": {"maxItems": 0},
+              "diagnostics": {"minItems": 1}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"sourceStatus": {"enum": ["limitExceeded", "ioError"]}}},
+          "then": {
+            "properties": {
+              "sha256": {"type": "null"},
+              "text": {"type": "null"},
+              "undecodedBase64": {"type": "null"},
+              "isAnalysisComplete": {"const": false},
+              "evidence": {"maxItems": 0},
+              "diagnostics": {"minItems": 1}
+            }
+          }
+        }
+      ]
+    },
+    "licenseEvidenceXml": {
+      "type": "object",
+      "properties": {
+        "sourceStatus": {"$ref": "#/$defs/section"},
+        "isAnalysisComplete": {"type": "boolean"},
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fieldIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+              "kind": {"enum": ["id", "url", "text"]},
+              "textIndex": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+              "value": {"type": "string"},
+              "language": {"type": ["string", "null"]},
+              "recognitions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ruleId": {"type": "string"},
+                    "identifier": {"type": ["string", "null"]},
+                    "identifierKind": {"enum": ["spdx", "family", null]},
+                    "expressionStart": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+                    "expressionLength": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 2147483647}, {"type": "null"}]},
+                    "expressionText": {"type": ["string", "null"]},
+                    "parseStatus": {
+                      "anyOf": [
+                        {"type": "string", "enum": ["success", "invalidSyntax", "limitExceeded"]},
+                        {"type": "null"}
+                      ]
+                    },
+                    "parseDiagnostics": {"type": "array", "items": {"$ref": "#/$defs/spdxDiagnostic"}},
+                    "validation": {"anyOf": [{"$ref": "#/$defs/spdxValidation"}, {"type": "null"}]}
+                  },
+                  "required": [
+                    "ruleId",
+                    "identifier",
+                    "identifierKind",
+                    "expressionStart",
+                    "expressionLength",
+                    "expressionText",
+                    "parseStatus",
+                    "parseDiagnostics",
+                    "validation"
+                  ]
+                }
+              }
+            },
+            "required": ["fieldIndex", "kind", "textIndex", "value", "language", "recognitions"],
+            "allOf": [
+              {
+                "if": {"properties": {"kind": {"const": "text"}}},
+                "then": {"properties": {"textIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647}}},
+                "else": {"properties": {"textIndex": {"type": "null"}, "language": {"type": "null"}}}
+              }
+            ]
+          }
+        },
+        "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/licenseEvidenceDiagnostic"}}
+      },
+      "required": ["sourceStatus", "isAnalysisComplete", "values", "diagnostics"]
+    },
+    "licenseEvidenceName": {
+      "type": "object",
+      "properties": {
+        "faceIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "faceSource": {"type": "string", "enum": ["container", "eotMain", "eotEudc"]},
+        "sourceStatus": {"$ref": "#/$defs/section"},
+        "records": {
+          "type": "array",
+          "items": {"allOf": [{"$ref": "#/$defs/record"}, {"properties": {"nameId": {"enum": [13, 14]}}}]}
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "identifier": {"type": "string"},
+              "identifierKind": {"enum": ["spdx", "family"]},
+              "ruleId": {"type": "string"},
+              "recordIndex": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+            },
+            "required": ["identifier", "identifierKind", "ruleId", "recordIndex"]
+          }
+        },
+        "spdxAnalysis": {"$ref": "#/$defs/spdxAnalysis"}
+      },
+      "required": ["faceIndex", "faceSource", "sourceStatus", "records", "hints", "spdxAnalysis"]
+    },
+    "licenseEvidence": {
+      "type": "object",
+      "properties": {
+        "isSourceComplete": {"type": "boolean"},
+        "isAnalysisComplete": {"type": "boolean"},
+        "registry": {
+          "type": "object",
+          "properties": {
+            "licenseListVersion": {"type": "string", "minLength": 1},
+            "licensesSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "exceptionsSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          },
+          "required": ["licenseListVersion", "licensesSha256", "exceptionsSha256"]
+        },
+        "nameSources": {"type": "array", "items": {"$ref": "#/$defs/licenseEvidenceName"}},
+        "xmlSource": {"anyOf": [{"$ref": "#/$defs/licenseEvidenceXml"}, {"type": "null"}]},
+        "documents": {"type": "array", "items": {"$ref": "#/$defs/licenseEvidenceDocument"}},
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "first": {"$ref": "#/$defs/licenseEvidenceLocation"},
+              "second": {"$ref": "#/$defs/licenseEvidenceLocation"}
+            },
+            "required": ["first", "second"]
+          }
+        },
+        "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/licenseEvidenceDiagnostic"}}
+      },
+      "required": [
+        "isSourceComplete",
+        "isAnalysisComplete",
+        "registry",
+        "nameSources",
+        "xmlSource",
+        "documents",
+        "conflicts",
+        "diagnostics"
       ]
     },
     "spdxSpan": {
@@ -1825,6 +2368,20 @@
           }
         }
       }
+    },
+    {
+      "if": {"properties": {"options": {"required": ["licenseEvidence"]}}},
+      "then": {
+        "properties": {
+          "results": {
+            "items": {
+              "if": {"properties": {"status": {"not": {"const": "ioError"}}}},
+              "then": {"required": ["licenseEvidence"]}
+            }
+          }
+        }
+      },
+      "else": {"properties": {"results": {"items": {"not": {"required": ["licenseEvidence"]}}}}}
     }
   ]
 }

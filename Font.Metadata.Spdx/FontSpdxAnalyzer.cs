@@ -7,7 +7,6 @@ namespace Fonts.Metadata {
     /// <summary>Offline, source-preserving expression analysis, independent of reading and legacy license hints.</summary>
     public static class FontSpdxAnalyzer {
         const int LicenseNameId = 13;
-        const string Prefix = "SPDX-License-Identifier:";
         const string RecordLimitMessage = "The source record limit was reached before this record.";
         const string CharacterLimitMessage = "The source character limit was reached before this record.";
         const string DeclarationLimitMessage = "The declaration limit omitted this admitted attempt and subsequent work.";
@@ -42,22 +41,10 @@ namespace Fonts.Metadata {
                     break;
                 }
                 characters += value.Length;
-                int start = 0, end = value.Length;
-                Trim(value, ref start, ref end, cancellationToken);
-                if(start == end)
+                if(!TryGetExpression(value, cancellationToken, out int start, out int end, out bool explicitAnnotation))
                     continue;
-                bool explicitAnnotation = value.AsSpan(start, end - start).StartsWith(Prefix, StringComparison.Ordinal);
-                if(explicitAnnotation) {
-                    start += Prefix.Length;
-                    int suffixStart = start;
-                    Trim(value, ref start, ref end, cancellationToken);
-                    if(start == end)
-                        start = end = suffixStart;
-                }
                 string text = value.Substring(start, end - start);
-                var parsed = SpdxExpressionParser.Parse(text, options.ParseOptions, cancellationToken);
-                SpdxValidationResult? validated = parsed.Expression is { } expression ?
-                    SpdxExpressionValidator.Validate(expression, registry, options.ValidationOptions, cancellationToken) : null;
+                var parsed = Parse(text, registry, options, cancellationToken, out var validated);
                 if(parsed.Status == SpdxParseStatus.LimitExceeded) {
                     complete = false;
                     if(!explicitAnnotation)
@@ -82,7 +69,31 @@ namespace Fonts.Metadata {
                     truncated = true;
             }
         }
-        static bool AdmitBare(SpdxValidationResult? result, CancellationToken token) {
+        internal static SpdxParseResult Parse(string text, SpdxLicenseRegistry registry, FontSpdxOptions options,
+            CancellationToken token, out SpdxValidationResult? validated) {
+            var parsed = SpdxExpressionParser.Parse(text, options.ParseOptions, token);
+            validated = parsed.Expression is { } expression ?
+                SpdxExpressionValidator.Validate(expression, registry, options.ValidationOptions, token) : null;
+            return parsed;
+        }
+        internal static bool TryGetExpression(string value, CancellationToken token, out int start, out int end, out bool explicitAnnotation) {
+            const string prefix = FontLicenseDocumentAnalyzer.DeclarationPrefix;
+            start = 0;
+            end = value.Length;
+            Trim(value, ref start, ref end, token);
+            explicitAnnotation = value.AsSpan(start, end - start).StartsWith(prefix, StringComparison.Ordinal);
+            if(start == end)
+                return false;
+            if(explicitAnnotation) {
+                start += prefix.Length;
+                int suffixStart = start;
+                Trim(value, ref start, ref end, token);
+                if(start == end)
+                    start = end = suffixStart;
+            }
+            return true;
+        }
+        internal static bool AdmitBare(SpdxValidationResult? result, CancellationToken token) {
             if(result == null)
                 return false;
             if(result.HasUnresolvedReferences)

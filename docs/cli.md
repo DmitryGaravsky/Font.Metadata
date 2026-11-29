@@ -28,12 +28,14 @@ Inspection is explicit; a bare filename is not a command. No arguments display h
 | `--include-name-records` | off | All available decoded name records, including unknown IDs and duplicates |
 | `--analyze-licenses` | off | Per-face license indications with their complete source records |
 | `--analyze-spdx` | off | Independent whole-record SPDX expression attempts, native outcomes and source evidence |
+| `--license-evidence` | off | Combined source-preserving license report. Requires JSON |
+| `--license-document KIND SCOPE RANGE PATH` | none | Explicit external document and binding for a single font in the combined report. Repeat for more bindings or sources |
 | `--include-unicode-coverage` | off | Per-face cmap selection, section status and inclusive Unicode scalar ranges |
 | `--include-variation-axes` | declared tables only | Report fvar status for every face, including missing or unreadable directories |
 | `--include-table-inventory` | off | Per-face directory status and entries with tags, lengths and transform information |
 | `--max-input-bytes N` | 134217728 | Maximum bytes per source; other library decoding limits still apply |
 
-Values must be separate arguments; `--format=json`, aliases, repeated options and mixed help/inspection requests are invalid. N is ASCII decimal digits without signs, separators or suffixes, in 1..Array.MaxLength-1. Leading zeros are allowed. At least one source is required. All arguments are validated before any input is opened.
+Values must be separate arguments. `--format=json`, aliases and mixed help/inspection requests are invalid. Only `--license-document` may be repeated. N is ASCII decimal digits without signs, separators or suffixes, in 1..Array.MaxLength-1. Leading zeros are allowed. At least one source is required. All arguments are validated before any input is opened.
 
 Before `--`, `-` is binary stdin and must be the sole source. After `--`, every token is a literal path, including `-` or `--help`. Use `--` or a `./` prefix for filenames beginning with a dash. Empty/whitespace-only paths and NUL are invalid arguments.
 
@@ -43,6 +45,7 @@ The tool preserves input order and repeated paths. It does not expand wildcards,
 font-metadata inspect Example.ttf
 font-metadata inspect One.ttf Two.woff2 --format json
 font-metadata inspect Variable.ttf --include-unicode-coverage --include-variation-axes --format json
+font-metadata inspect Example.woff2 --format json
 font-metadata inspect Example.eot --include-name-records --analyze-licenses
 font-metadata inspect - --format json
 font-metadata inspect --format plain -- -font.ttf
@@ -61,9 +64,11 @@ Plain reports show source, status, format, EOT header facts, faces, preferred fi
 
 `Complete` means complete supported metadata, not full font validation or permission to use a font. EOT header facts never replace face facts. Byte offsets remain relative to the input origin; compressed diagnostics may point to the compressed-block anchor. `tableByteOffset` is a separate logical table coordinate and must not be added to that anchor.
 
+For WOFF and WOFF2, plain output includes the extended XML status, verified byte count and escaped extracted fields. JSON includes the original decompressed bytes as Base64.
+
 ## JSON contract, schema version 1
 
-The [complete report with table inventory](examples/cli-complete.json) and the [EOT recovery report](examples/cli-eot-recovery.json) show the output of 1.1.0. The [1.0.0 report for the same EOT input](examples/cli-eot-recovery-1.0.0.json) illustrates schema-v1 compatibility. Package smoke tests validate all examples against the [JSON Schema](cli.schema.json).
+The [Liberation Sans report](examples/cli-liberation-sans.json) is full 1.2.0 output for a real font, with an [exact command and pinned input](cli-recipes.md#reproduce-the-liberation-sans-report). The [synthetic complete report](examples/cli-complete.json) shows 1.1.0 output. The [EOT recovery report](examples/cli-eot-recovery.json) reproduces with 1.1.0 and 1.2.0, while the [1.0.0 report for the same input](examples/cli-eot-recovery-1.0.0.json) illustrates schema-v1 compatibility. Package smoke tests validate these examples against the [JSON Schema](cli.schema.json).
 
 Output is one UTF-8 JSON object without BOM, indented by two spaces and terminated by a newline, even for multiple inputs. No banners, timestamps, stack traces or resolved absolute paths are added. Property order is deterministic for readability; consumers must not depend on it.
 
@@ -71,14 +76,16 @@ Ordinary `inspect` includes `variationAxes` in plain and JSON output for each fa
 
 Unicode coverage is opt-in. With `--include-unicode-coverage`, JSON contains `includeUnicodeCoverage: true` and every reported face has a `unicodeCoverage` section. Each object carries its own `status` and `diagnostics`. Coverage reports the selected `platformId`, `encodingId`, `format` and inclusive integer ranges (`start`, `end`). Axes carry `index`, `tag`, `minimum`, `default`, `maximum`, `flags` and `nameId`. For localized axis labels, also request `--include-name-records`. Section-local errors are reported within the requested section. Existing container errors still affect the source status and exit code.
 
-The CLI projects library results into its own wire format. Package versions and `schemaVersion` evolve independently. A v1 consumer should check the version, read the fields it uses by name, and ignore additional optional properties. Existing required fields, JSON types, nullable values, source indexes, ordering of results and option-dependent presence keep their documented meanings. A new opt-in analysis may add optional properties within v1 when existing invocations and their exit codes keep their behavior.
+When 1.2.0 reports WOFF or WOFF2 metadata, `metadata.xmlMetadata` appears once per container, including WOFF2 collections. Earlier v1 reports can omit this field. It contains `status` (`complete`, `missing`, `invalid` or `notRead`), nullable `xmlBase64` and an ordered `fields` array. Each field contains `element`, nullable `id`, `url`, `name`, `role` and `direction`, plus ordered `values` and `credits` arrays. Each value contains nullable `language` and string `value`. Repeated entries remain separate. Recovery and limits follow the [reader contract](api.md#extended-woff-metadata).
+
+The CLI projects library results into its own wire format. Package versions and `schemaVersion` evolve independently. A v1 consumer should check the version, read the fields it uses by name, and ignore additional optional properties. Existing required fields, JSON types, nullable values, source indexes, ordering of results and option-dependent presence keep their documented meanings. Additional sections can add fields within v1. Inspection exit codes reflect the completeness of the supported sections the tool reads.
 
 Removing or renaming an existing field, changing its type or meaning, or emitting a new value in an existing closed schema enum requires a new schema version. During 1.x, existing v1 invocations must remain available if a later format is introduced. An unfamiliar status must never be interpreted as a successful inspection. Recognition results may evolve with documented rule or catalog updates. Compare the profiles and registry identity when comparing SPDX reports.
 
 | Root field | Meaning |
 | --- | --- |
 | schemaVersion | 1 |
-| options | `includeNameRecords`, `analyzeLicenses` and `maxInputBytes` are always present. `analyzeSpdx`, `includeUnicodeCoverage`, `includeVariationAxes` and `includeTableInventory` are present and true only for their explicit flags. |
+| options | `includeNameRecords`, `analyzeLicenses` and `maxInputBytes` are always present. `analyzeSpdx`, `includeUnicodeCoverage`, `includeVariationAxes`, `includeTableInventory` and `licenseEvidence` are present and true only for their explicit flags. |
 | spdxContext | Present only with --analyze-spdx: recognition/syntax profiles, registry identity and analysis limits |
 | results | Nonempty array in argv order |
 
@@ -123,23 +130,37 @@ Source completeness follows the name-table status, not the overall font or OS/2 
 
 The tool never derives ownership, approval or licensing permission from hints or fsType/EOT flags, follows links, or searches adjacent license files. Hints do not change exit status. See [license rules and boundaries](licensing.md).
 
+## Combined license evidence
+
+`inspect --license-evidence --format json` adds `results[].licenseEvidence` when inspection returns a reader result. A source I/O failure omits the field. `--license-document` requires this mode and a single font file or stdin. Specify the document role (`license` or `notice`), scope, range and path. The scope is `unknown`, `container`, `face:container:0` (substitute the original source and index, including `eotMain` or `eotEudc`), or `family:<name>`. The range is `all` or a zero-based UTF-16 `start:length`, counting any leading BOM. Every repetition with the same literal path and role adds a binding to one document source.
+
+```shell
+font-metadata inspect Example.woff2 --format json --license-evidence
+font-metadata inspect Example.woff2 --format json --license-evidence --license-document license container all OFL.txt --license-document notice unknown all NOTICE
+font-metadata inspect Example.ttf --format json --license-evidence --license-document license face:container:0 all OFL.txt
+```
+
+The summary contains the SPDX registry, independent source and analysis completeness, face-based `nameSources`, a single `xmlSource`, `documents`, potential `conflicts` and diagnostics. Name record indexes are original table indexes. XML field and text indexes address `metadata.xmlMetadata.fields` and the field's `values`. The original decompressed bytes remain in `metadata.xmlMetadata.xmlBase64`. Document findings include verbatim text, UTF-16 offsets and indexes into the source's `bindings`. An empty binding list on a finding leaves its relationship unknown.
+
+The CLI reads external documents as UTF-8, with up to 16 documents, 1 MiB each and 4 MiB of admitted bytes per report. It probes at most one byte past the smaller of the remaining aggregate byte budget and the per-document limit. A byte-limit or decoding failure produces exit 1, and a document I/O failure produces exit 3. The font's own status remains in `results[].status`. Potential conflicts and unresolved SPDX references are reported as evidence. See the [API contract](api.md#combined-license-evidence), the [conflict recipe](cli-recipes.md#reproduce-a-potential-conflict) and the [JSON Schema](cli.schema.json).
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Help/version, or every input is complete; warnings are allowed |
-| 1 | At least one notRecognized/partial/failed/unsupported result, without I/O failure |
+| 0 | Help/version, or font inspection and any requested combined license report are complete; warnings are allowed |
+| 1 | At least one notRecognized/partial/failed/unsupported result, or incomplete combined license source or analysis, without I/O failure |
 | 2 | Invalid arguments; no source opened |
 | 3 | A source I/O failure, or report output/flush failure |
 | 130 | Observed cooperative cancellation |
 
-Priority for a valid command: cancellation, I/O, read status, success. Missing optional tables or family names and empty/conflicting license hints do not themselves fail the command. A source I/O failure still produces a complete report and does not stop later files. An output failure, including a downstream consumer closing its pipe, can leave truncated stdout; stderr reports CLI_OUTPUT_ERROR when writable.
+Priority for a valid command: cancellation, I/O, incompleteness, success. Missing optional tables or family names and empty/conflicting license hints do not themselves fail the command. A source I/O failure still produces a complete report and does not stop later files. An output failure, including a downstream consumer closing its pipe, can leave truncated stdout; stderr reports CLI_OUTPUT_ERROR when writable.
 
 ## Cancellation and memory
 
 Ctrl+C requests cooperative cancellation. No new sources start after cancellation is observed. A cancelled streaming JSON report may be unfinished; do not consume it as a complete report. Forced process termination guarantees neither a controlled exit code nor complete output.
 
-Stdin uses bounded asynchronous buffering so cancellable streams can interrupt waiting reads. Native stdin/file/output operations may not support immediate cancellation on every OS; the tool does not promise to interrupt an already blocked synchronous operation. Tests exercise cancellation on a real asynchronous pipe and deterministic orchestration seams; console signal delivery itself depends on the host.
+Font files and binary stdin use the reader's bounded asynchronous input path. Cancellation during a pending read depends on the stream and operating system. File opening, metadata parsing and report writes run synchronously, with cooperative cancellation checks during parsing and reporting. Tests exercise cancellation on a real asynchronous pipe and deterministic orchestration seams. Console signal delivery depends on the host.
 
 Inputs and results are processed one at a time, without retaining a whole batch or building the entire JSON report as one string. Read limits bound work, not exact managed heap or report size. Large/repeated evidence can produce a large report; strings and records are not silently truncated.
 

@@ -18,6 +18,8 @@ namespace Fonts.Metadata.Tool {
         internal bool IncludeNameRecords { get; init; }
         internal bool AnalyzeLicenses { get; init; }
         internal bool AnalyzeSpdx { get; init; }
+        internal bool LicenseEvidence { get; init; }
+        internal IReadOnlyList<LicenseDocumentArgument> LicenseDocuments { get; init; } = ReadOnlyCollection<LicenseDocumentArgument>.Empty;
         internal int MaxInputBytes { get; init; } = new FontReadLimits().MaxInputBytes;
         internal IReadOnlyList<InputSource> Sources { get; init; } = ReadOnlyCollection<InputSource>.Empty;
         internal static bool TryParse(string[] args, out CommandOptions options) {
@@ -35,10 +37,11 @@ namespace Fonts.Metadata.Tool {
                 return false;
             bool inspectLicense = args[0] == "inspect-license";
             bool literal = false, json = false, records = false, licenses = false, spdx = false;
-            bool coverage = false, axes = false, inventory = false;
+            bool coverage = false, axes = false, inventory = false, evidence = false;
             int maxInput = options.MaxInputBytes;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var sources = new List<InputSource>();
+            var documents = new List<LicenseDocumentArgument>();
             for(int i = 1; i < args.Length; i++) {
                 string argument = args[i];
                 if(!literal && argument == "--") {
@@ -50,6 +53,13 @@ namespace Fonts.Metadata.Tool {
                     continue;
                 }
                 if(!literal && argument.StartsWith('-')) {
+                    if(!inspectLicense && argument == "--license-document") {
+                        if(args.Length - i <= 4 || !LicenseDocumentArgument.TryParse(args[i + 1], args[i + 2], args[i + 3], args[i + 4], out var document))
+                            return false;
+                        documents.Add(document!);
+                        i += 4;
+                        continue;
+                    }
                     if(!seen.Add(argument))
                         return false;
                     switch(argument) {
@@ -67,6 +77,9 @@ namespace Fonts.Metadata.Tool {
                             break;
                         case "--analyze-spdx" when !inspectLicense:
                             spdx = true;
+                            break;
+                        case "--license-evidence" when !inspectLicense:
+                            evidence = true;
                             break;
                         case "--analyze-licenses" when !inspectLicense:
                             licenses = true;
@@ -91,6 +104,8 @@ namespace Fonts.Metadata.Tool {
             }
             if(sources.Count == 0 || sources.Count > 1 && sources.Exists(source => source.Path == null))
                 return false;
+            if(evidence && !json || documents.Count != 0 && (!evidence || sources.Count != 1))
+                return false;
             options = new CommandOptions {
                 InspectLicense = inspectLicense,
                 Json = json,
@@ -100,6 +115,8 @@ namespace Fonts.Metadata.Tool {
                 IncludeNameRecords = records,
                 AnalyzeLicenses = licenses,
                 AnalyzeSpdx = spdx,
+                LicenseEvidence = evidence,
+                LicenseDocuments = documents.AsReadOnly(),
                 MaxInputBytes = maxInput,
                 Sources = sources.AsReadOnly()
             };

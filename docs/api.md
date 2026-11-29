@@ -26,6 +26,7 @@ FontInspectionResult
 │   │   ├── UnicodeCoverage?        FontUnicodeCoverage
 │   │   ├── VariationAxes?          FontVariationAxes
 │   │   └── NameRecords             IReadOnlyList<FontMetadata.NameRecord>
+│   ├── XmlMetadata?               FontXmlMetadata (WOFF/WOFF2 container section)
 │   ├── EotHeaderStatus            FontSectionStatus
 │   └── Eot?                       FontMetadata.EotHeader (independent facts)
 └── Diagnostics                    IReadOnlyList<FontDiagnostic>
@@ -46,7 +47,7 @@ Metadata and diagnostics are immutable. Scalar ranges are readonly value types. 
 
 ## Compatibility and evolution
 
-The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.1.0 compares both public libraries against their 1.0.0 packages.
+The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2.0 compares both public libraries against their 1.0.0 packages.
 
 | Surface | Commitment for 1.x |
 | --- | --- |
@@ -56,7 +57,7 @@ The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.1
 | Enums and diagnostics | Existing enum values keep their numeric values and meanings. Handle unfamiliar values explicitly. Diagnostic codes and license rule IDs keep their meanings. Use codes for decisions and messages for display. |
 | Processing and recognition | Review changes to default limits, preferred-name selection and license recognition against existing inputs. Document observable fixes and rule or catalog updates. Retain exact source evidence, distinguish recognition and syntax profiles from registry identity, and preserve the meaning of source and analysis completeness. |
 
-An optional analysis owns its completeness, limits and diagnostics. A face-level Unicode coverage or variation-axis analysis may be incomplete while the default inspection still returns its verified names. Container-level evidence would retain its container source even when the container holds several faces. With such analyses disabled, existing calls retain their status and exception semantics, including errors already detected by container framing checks.
+An optional analysis owns its completeness, limits and diagnostics. A face-level Unicode coverage or variation-axis analysis may be incomplete while the default inspection still returns its verified names. Extended XML metadata retains its container source even when the container holds several faces. The WOFF XML section participates in overall completeness. With the optional face analyses disabled, container framing and baseline metadata still determine the inspection status and strict read outcome.
 
 The CLI publishes its own [versioned JSON contract](cli.md#json-contract-schema-version-1). The [package compatibility check](testing.md#package-compatibility) covers the two library packages.
 
@@ -124,6 +125,8 @@ Source record indexes also survive skipped records. Readable record values survi
 | `ReadOnlyMemory<byte>` | Same parser and ownership as the span overload |
 | `Stream` | Reads from current position; caller retains ownership |
 | `ReadFile(string path)` / `InspectFile(string path)` | Opens and closes its own file stream |
+| `ReadAsync(Stream stream)` / `InspectAsync(Stream stream)` | Awaits input from a caller-owned stream at its current position |
+| `ReadFileAsync(string path)` / `InspectFileAsync(string path)` | Opens its own file stream for asynchronous input and closes it on completion |
 
 All operations accept optional `FontReadOptions? options = null` and `CancellationToken cancellationToken = default`.
 
@@ -131,7 +134,19 @@ Offsets in diagnostics are relative to the supplied container origin, including 
 
 Seekable streams have their original position restored in `finally`, including after parse failure, I/O failure or cancellation. Position restoration itself can throw if the stream no longer permits seeking. Non-seekable streams are consumed. No caller-owned stream is disposed. Streams are buffered up to the configured input limit, with at most one extra byte consumed to detect oversized input.
 
-Invalid arguments, I/O errors and cancellation propagate as exceptions from both entry points. `Inspect` converts expected font-data failures into diagnostics; it does not swallow arbitrary runtime exceptions. Synchronous reads cannot interrupt a currently blocked stream read; cancellation is checked around reads and during parsing.
+Invalid arguments, I/O errors and cancellation propagate as exceptions. The asynchronous methods report exceptions through their returned `Task`. `Inspect` and `InspectAsync` preserve expected font-data failures as diagnostics. `ReadAsync` and `ReadFileAsync` use the same strict exception rules as `Read` and `ReadFile`.
+
+All four asynchronous methods accept optional `FontReadOptions` and `CancellationToken` parameters. They await `Stream.ReadAsync`, including the one-byte limit probe, and pass the token to each read. Cancellation is cooperative around reads and during parsing. Interrupting a pending read depends on the stream implementation. File opening and parsing run synchronously.
+
+```csharp
+using System.Threading;
+using System.Threading.Tasks;
+using Fonts.Metadata;
+
+static Task<FontInspectionResult> InspectFontAsync(string path, CancellationToken token) {
+    return FontMetadataReader.InspectFileAsync(path, cancellationToken: token);
+}
+```
 
 Do not mutate input memory or concurrently reposition a stream during a call. Independent calls are safe to run concurrently; operation budgets and caches are independent.
 
@@ -171,6 +186,8 @@ Options and limits are sealed with init-only properties, so an operation can saf
 | `MaxExpansionRatio` | 1000 | Work per compressed unit divided by its compressed input length |
 | `MaxWoff2Tables` | 16384 | Global WOFF2 dictionary entries |
 | `MaxWoff2TableReferences` | 1048576 | All traversed collection references, including duplicates and skipped faces |
+| `MaxXmlMetadataBytes` | 1 MiB | Inclusive declared and verified decompressed XML length |
+| `MaxXmlDepth` | 32 | Inclusive XML element nesting with root at depth 1 |
 | `MaxRetainedDecodedBytes` | 64 MiB | Simultaneously live controlled buffer capacities, including LZ windows, XOR copies and resize overlap |
 
 All limits must be positive. `MaxInputBytes` must also be at most `Array.MaxLength - 1`. Invalid options throw before reading. These limits bound processing work, not exact managed heap use; strings, records, diagnostics and buffering have additional overhead.
@@ -198,6 +215,21 @@ A WOFF2 face limit still requires bounded traversal of the remaining descriptors
 Preferred string properties are `FamilyName`, `SubfamilyName`, `FullName`, `PostScriptName`, `Version`, `Copyright`, `Trademark`, `Manufacturer`, `Designer`, `Description`, `VendorUrl`, `DesignerUrl`, `LicenseDescription` and `LicenseUrl`.
 
 Each `FontMetadata.NameRecord` exposes `Index`, `NameId`, `PlatformId`, `EncodingId`, `LanguageId`, nullable `LanguageTag`, and unmodified decoded `Value`. Selection rules and supported encodings are in [Formats](formats.md).
+
+## Extended WOFF metadata
+
+WOFF and WOFF2 inspection always reports one `FontMetadata.XmlMetadata` section per container, including for a WOFF2 collection. The property is null for other formats.
+
+| Status | Meaning | `XmlBytes` |
+| --- | --- | --- |
+| `Complete` | The block was verified and supported fields were extracted | Exact decompressed bytes |
+| `Missing` | A complete header declares no block | Null |
+| `NotRead` | The block location was unavailable or a configured limit stopped inspection | Exact decompressed bytes after a depth failure, otherwise null |
+| `Invalid` | Block framing, compression, output length or document validation failed | Exact decompressed bytes after an XML failure, otherwise null |
+
+`Fields` is empty whenever extraction fails. Complete results preserve ordered fields, ordered credit entries and ordered localized text, including repeats. The zero-based positions within these sequences identify individual occurrences. Read `Text.Language` for an explicit `xml:lang` or legacy `lang`, with `xml:lang` taking precedence if both occur. An untagged value has a null language. Values contain parsed character data, including inline text and XML newline/entity processing. Use `XmlBytes` for exact source representation. IDs and URLs are strings supplied by the publisher.
+
+A block failure contributes a container diagnostic and affects overall completeness. `Inspect` can retain verified faces and XML bytes even when strict `Read` throws. The XML result is separate from the face name records and their license analyzers. See [format and recovery rules](formats.md#extended-woff-metadata).
 
 ## Optional catalog metadata
 
@@ -252,6 +284,42 @@ There is no embedded-font search API. The [CLI](cli.md) exposes inspection and o
 ## SPDX expression analysis
 
 The optional `Font.Metadata.Spdx` package adds `FontSpdxAnalyzer`, `FontSpdxOptions`, `FontSpdxAnalysis`, `FontSpdxDeclaration` and `FontSpdxDiagnostic` in `Fonts.Metadata`. It reuses native AST and validation types from the `Spdx.Expressions` namespace; import that namespace when supplying the registry or parser/validation options. See [the complete API, recognition and limit contract](spdx.md). The reader and legacy hint API remain independent.
+
+## Combined license evidence
+
+`FontLicenseReportAnalyzer.Analyze` in `Font.Metadata.Spdx` combines one `FontInspectionResult` with zero or more explicitly supplied documents. It runs offline with an explicit SPDX registry. The inspection remains available through `FontLicenseReport.Inspection`, including the original read status and diagnostics.
+
+```csharp
+using System;
+using System.IO;
+using Fonts.Metadata;
+using Spdx.Expressions;
+
+var inspection = FontMetadataReader.InspectFile("Example.woff2");
+var document = new FontLicenseDocumentInput(
+    "distribution/OFL.txt", FontLicenseDocumentKind.License, File.ReadAllBytes("OFL.txt"),
+    new FontLicenseDocumentBinding(FontLicenseScope.Container, basis: "Distribution README links this font to OFL.txt"));
+var report = FontLicenseReportAnalyzer.Analyze(inspection, SpdxLicenseRegistry.Default, [document]);
+
+foreach(var source in report.Documents) {
+    Console.WriteLine($"{source.Identity} {source.Sha256} {source.Status}");
+    foreach(var match in source.Evidence)
+        Console.WriteLine(match.Evidence.SourceText);
+}
+```
+
+- `NameSources` contains one entry per inspected face with its original face source, index and name-table status. It retains every decoded Name ID 13/14 record, including unknown URLs and duplicate localized values. Legacy hints and native SPDX declarations refer to their original record objects.
+- `XmlSource` is scoped to the WOFF or WOFF2 container. Each license ID, URL and direct localized text child has a value, a local kind and a zero-based field index into `Metadata.Fields`. A text child's index addresses the field's `Values` list. The underlying metadata retains the verified decompressed XML bytes even when the XML is invalid. ID, URL and text recognition are independent. Supported publisher IDs `org.sil.ofl.1.1` and `org.openfontlicense.1.1` yield OFL-1.1 (`FXL001`). The exact `https://openfontlicense.org` URL with or without its trailing slash yields the OFL family (`FXL004`). Text uses the existing finite-name rules and whole-value SPDX analysis (`FXL002` for explicit declarations and `FXL003` for admitted bare expressions).
+- Each document input supplies the original UTF-8 bytes, an identity such as an archive member path, a LICENSE/NOTICE role and any caller-provided bindings. Keep the input list and byte buffers stable during the call. The result retains the SHA-256 of the original bytes, including any BOM, and the entire decoded text, including its original line endings and leading U+FEFF if present. If UTF-8 decoding fails, the source keeps the hash and original bytes with `InvalidUtf8` status. Supply an unavailable input explicitly when acquisition fails.
+- A binding identifies the container, a face by original source and index, an ordinal family name, or an unknown subject. Null `Section` covers the whole document. A section is a zero-based UTF-16 start and length in the complete text, counting any BOM. Only bindings containing a fragment's complete original range are attached to it. An unbound fragment remains available with an unknown relationship. The optional binding basis records how the caller established the association. Supply a shared document once with all its bindings. Its identity and hash are shared across those bindings.
+
+Source and analysis statuses are independent. The summary's `IsSourceComplete` requires complete inspection and acquisition of all supplied documents. Each source exposes its own source and processing outcome. A partial font can still have complete analysis of the surviving evidence. An unreadable external document leaves that document's analysis incomplete. Invalid expression syntax is a processed attempt and retains native diagnostics. Parse limits, invalid binding ranges and the comparison limit can make analysis incomplete. A successfully processed NOTICE can have zero findings.
+
+See the [CycloneDX 1.6 SCA example](examples/font-sca/README.md) for a standalone consumer that exports this provenance, including face-scoped document sections and partial inspection, to a BOM.
+
+Potential conflicts refer back to original evidence locations. The report compares known, non-deprecated SPDX identifiers and expressions consisting of a single license or an OR choice of individual licenses. It reports disjoint alternatives on the same subject. Container and face scope are comparable when complete inspection establishes a single container face. Family scopes compare by supplied name. Unknown scopes and separate collection faces do not produce cross-scope conflicts. Two distinct explicit SPDX lines in a document are comparable when their bindings identify the same subject. Header and full-text matches within that document remain independent findings. The report preserves an expression such as `MIT OR Apache-2.0` as one declaration. The caller determines any final license conclusion.
+
+`FontLicenseReportOptions` defaults to 16 documents, 1 MiB per document, 4 MiB of admitted bytes across documents, 64 bindings per document and 16,384 same-subject candidate pairs. Exceeding a byte limit skips that document and preserves later inputs that fit. The first input beyond the document count is omitted along with subsequent inputs. Document recognition uses the existing per-document options. Name analysis uses the existing per-face SPDX options. XML expression analysis uses the same SPDX limits once per container. The analyzer retains all available raw name and XML values when recognition reaches a limit.
 
 ## External license document analysis
 

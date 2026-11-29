@@ -23,6 +23,18 @@ namespace Fonts.Metadata.Tests {
                 return output.ToArray();
             }
         }
+        internal static byte[] WithXmlBlock(byte[] font, byte[] compressed, int originalLength, bool brotli) {
+            int header = brotli ? 28 : 24;
+            int start = (font.Length + 3) & ~3;
+            byte[] bytes = new byte[start + compressed.Length];
+            font.CopyTo(bytes, 0);
+            compressed.CopyTo(bytes, start);
+            U32(bytes, 8, (uint)bytes.Length);
+            U32(bytes, header, (uint)start);
+            U32(bytes, header + 4, (uint)compressed.Length);
+            U32(bytes, header + 8, (uint)originalLength);
+            return bytes;
+        }
         internal static byte[] Woff(params Table[] tables) {
             tables = tables.OrderBy(t => t.Tag, StringComparer.Ordinal).ToArray();
             var result = new List<byte>(new byte[WoffHeaderSize + tables.Length * WoffRecordSize]);

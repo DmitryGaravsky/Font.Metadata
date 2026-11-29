@@ -1,0 +1,1097 @@
+{
+  "schemaVersion": 1,
+  "options": {
+    "includeNameRecords": true,
+    "analyzeLicenses": false,
+    "maxInputBytes": 134217728,
+    "includeUnicodeCoverage": true,
+    "includeTableInventory": true,
+    "includeVariationAxes": true,
+    "licenseEvidence": true
+  },
+  "results": [
+    {
+      "source": {
+        "kind": "file",
+        "path": "LiberationSans-Regular.ttf"
+      },
+      "status": "complete",
+      "metadata": {
+        "format": "sfnt",
+        "eotHeaderStatus": "missing",
+        "eot": null,
+        "faces": [
+          {
+            "index": 0,
+            "source": "container",
+            "sfntFlavor": 65536,
+            "nameTableStatus": "complete",
+            "os2TableStatus": "complete",
+            "headTableStatus": "complete",
+            "maxpTableStatus": "complete",
+            "glyphCount": 2620,
+            "head": {
+              "fontRevision": 137625,
+              "created": 3359701402,
+              "modified": 3715837462,
+              "unitsPerEm": 2048,
+              "flags": 31,
+              "macStyle": 0
+            },
+            "tableInventory": {
+              "status": "complete",
+              "entries": [
+                {
+                  "tag": "FFTM",
+                  "length": 28,
+                  "storedLength": 28,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "GDEF",
+                  "length": 298,
+                  "storedLength": 298,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "GPOS",
+                  "length": 76664,
+                  "storedLength": 76664,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "GSUB",
+                  "length": 2372,
+                  "storedLength": 2372,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "OS/2",
+                  "length": 96,
+                  "storedLength": 96,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "cmap",
+                  "length": 1574,
+                  "storedLength": 1574,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "cvt ",
+                  "length": 648,
+                  "storedLength": 648,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "fpgm",
+                  "length": 1972,
+                  "storedLength": 1972,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "gasp",
+                  "length": 16,
+                  "storedLength": 16,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "glyf",
+                  "length": 269356,
+                  "storedLength": 269356,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "head",
+                  "length": 54,
+                  "storedLength": 54,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "hhea",
+                  "length": 36,
+                  "storedLength": 36,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "hmtx",
+                  "length": 10480,
+                  "storedLength": 10480,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "kern",
+                  "length": 5466,
+                  "storedLength": 5466,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "loca",
+                  "length": 10484,
+                  "storedLength": 10484,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "maxp",
+                  "length": 32,
+                  "storedLength": 32,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "name",
+                  "length": 2952,
+                  "storedLength": 2952,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "post",
+                  "length": 27021,
+                  "storedLength": 27021,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                },
+                {
+                  "tag": "prep",
+                  "length": 835,
+                  "storedLength": 835,
+                  "isCompressed": false,
+                  "isTransformed": false,
+                  "transformVersion": null
+                }
+              ]
+            },
+            "vendorId": "1ASC",
+            "embeddingPermissions": 0,
+            "familyName": "Liberation Sans",
+            "subfamilyName": "Regular",
+            "fullName": "Liberation Sans",
+            "postScriptName": "LiberationSans",
+            "version": "Version 2.1.5",
+            "copyright": "Digitized data copyright (c) 2010 Google Corporation. \nCopyright (c) 2012 Red Hat, Inc.",
+            "trademark": "Liberation is a trademark of Red Hat, Inc. registered in U.S. Patent and Trademark Office and certain other jurisdictions.",
+            "manufacturer": "Ascender Corporation",
+            "designer": "Steve Matteson",
+            "description": "Based on Arimo, which was designed by Steve Matteson as an innovative, refreshing sans serif design that is metrically compatible with Arial\u2122. Arimo offers improved on-screen readability characteristics and the pan-European WGL character set and solves the needs of developers looking for width-compatible fonts to address document portability across platforms.",
+            "vendorUrl": "http://www.ascendercorp.com/",
+            "designerUrl": "http://www.ascendercorp.com/typedesigners.html",
+            "licenseDescription": "Licensed under the SIL Open Font License, Version 1.1",
+            "licenseUrl": "http://scripts.sil.org/OFL",
+            "unicodeCoverage": {
+              "status": "complete",
+              "platformId": 3,
+              "encodingId": 1,
+              "format": 4,
+              "ranges": [
+                {
+                  "start": 32,
+                  "end": 126
+                },
+                {
+                  "start": 160,
+                  "end": 879
+                },
+                {
+                  "start": 884,
+                  "end": 885
+                },
+                {
+                  "start": 890,
+                  "end": 894
+                },
+                {
+                  "start": 900,
+                  "end": 906
+                },
+                {
+                  "start": 908,
+                  "end": 908
+                },
+                {
+                  "start": 910,
+                  "end": 929
+                },
+                {
+                  "start": 931,
+                  "end": 974
+                },
+                {
+                  "start": 976,
+                  "end": 1299
+                },
+                {
+                  "start": 1306,
+                  "end": 1309
+                },
+                {
+                  "start": 1425,
+                  "end": 1479
+                },
+                {
+                  "start": 1488,
+                  "end": 1514
+                },
+                {
+                  "start": 1520,
+                  "end": 1524
+                },
+                {
+                  "start": 7424,
+                  "end": 7626
+                },
+                {
+                  "start": 7678,
+                  "end": 7835
+                },
+                {
+                  "start": 7838,
+                  "end": 7838
+                },
+                {
+                  "start": 7840,
+                  "end": 7929
+                },
+                {
+                  "start": 7936,
+                  "end": 7957
+                },
+                {
+                  "start": 7960,
+                  "end": 7965
+                },
+                {
+                  "start": 7968,
+                  "end": 8005
+                },
+                {
+                  "start": 8008,
+                  "end": 8013
+                },
+                {
+                  "start": 8016,
+                  "end": 8023
+                },
+                {
+                  "start": 8025,
+                  "end": 8025
+                },
+                {
+                  "start": 8027,
+                  "end": 8027
+                },
+                {
+                  "start": 8029,
+                  "end": 8029
+                },
+                {
+                  "start": 8031,
+                  "end": 8061
+                },
+                {
+                  "start": 8064,
+                  "end": 8116
+                },
+                {
+                  "start": 8118,
+                  "end": 8132
+                },
+                {
+                  "start": 8134,
+                  "end": 8147
+                },
+                {
+                  "start": 8150,
+                  "end": 8155
+                },
+                {
+                  "start": 8157,
+                  "end": 8175
+                },
+                {
+                  "start": 8178,
+                  "end": 8180
+                },
+                {
+                  "start": 8182,
+                  "end": 8190
+                },
+                {
+                  "start": 8192,
+                  "end": 8208
+                },
+                {
+                  "start": 8210,
+                  "end": 8226
+                },
+                {
+                  "start": 8230,
+                  "end": 8230
+                },
+                {
+                  "start": 8234,
+                  "end": 8240
+                },
+                {
+                  "start": 8242,
+                  "end": 8244
+                },
+                {
+                  "start": 8249,
+                  "end": 8250
+                },
+                {
+                  "start": 8252,
+                  "end": 8252
+                },
+                {
+                  "start": 8254,
+                  "end": 8254
+                },
+                {
+                  "start": 8260,
+                  "end": 8260
+                },
+                {
+                  "start": 8286,
+                  "end": 8286
+                },
+                {
+                  "start": 8298,
+                  "end": 8303
+                },
+                {
+                  "start": 8308,
+                  "end": 8313
+                },
+                {
+                  "start": 8319,
+                  "end": 8329
+                },
+                {
+                  "start": 8336,
+                  "end": 8340
+                },
+                {
+                  "start": 8352,
+                  "end": 8373
+                },
+                {
+                  "start": 8383,
+                  "end": 8383
+                },
+                {
+                  "start": 8432,
+                  "end": 8432
+                },
+                {
+                  "start": 8453,
+                  "end": 8453
+                },
+                {
+                  "start": 8467,
+                  "end": 8467
+                },
+                {
+                  "start": 8470,
+                  "end": 8471
+                },
+                {
+                  "start": 8482,
+                  "end": 8482
+                },
+                {
+                  "start": 8486,
+                  "end": 8486
+                },
+                {
+                  "start": 8494,
+                  "end": 8494
+                },
+                {
+                  "start": 8525,
+                  "end": 8526
+                },
+                {
+                  "start": 8531,
+                  "end": 8532
+                },
+                {
+                  "start": 8539,
+                  "end": 8542
+                },
+                {
+                  "start": 8580,
+                  "end": 8580
+                },
+                {
+                  "start": 8592,
+                  "end": 8597
+                },
+                {
+                  "start": 8616,
+                  "end": 8616
+                },
+                {
+                  "start": 8660,
+                  "end": 8660
+                },
+                {
+                  "start": 8706,
+                  "end": 8706
+                },
+                {
+                  "start": 8710,
+                  "end": 8710
+                },
+                {
+                  "start": 8719,
+                  "end": 8719
+                },
+                {
+                  "start": 8721,
+                  "end": 8722
+                },
+                {
+                  "start": 8725,
+                  "end": 8725
+                },
+                {
+                  "start": 8729,
+                  "end": 8730
+                },
+                {
+                  "start": 8734,
+                  "end": 8735
+                },
+                {
+                  "start": 8745,
+                  "end": 8745
+                },
+                {
+                  "start": 8747,
+                  "end": 8747
+                },
+                {
+                  "start": 8776,
+                  "end": 8776
+                },
+                {
+                  "start": 8800,
+                  "end": 8802
+                },
+                {
+                  "start": 8804,
+                  "end": 8805
+                },
+                {
+                  "start": 8962,
+                  "end": 8962
+                },
+                {
+                  "start": 8976,
+                  "end": 8976
+                },
+                {
+                  "start": 8992,
+                  "end": 8993
+                },
+                {
+                  "start": 9472,
+                  "end": 9472
+                },
+                {
+                  "start": 9474,
+                  "end": 9474
+                },
+                {
+                  "start": 9484,
+                  "end": 9484
+                },
+                {
+                  "start": 9488,
+                  "end": 9488
+                },
+                {
+                  "start": 9492,
+                  "end": 9492
+                },
+                {
+                  "start": 9496,
+                  "end": 9496
+                },
+                {
+                  "start": 9500,
+                  "end": 9500
+                },
+                {
+                  "start": 9508,
+                  "end": 9508
+                },
+                {
+                  "start": 9516,
+                  "end": 9516
+                },
+                {
+                  "start": 9524,
+                  "end": 9524
+                },
+                {
+                  "start": 9532,
+                  "end": 9532
+                },
+                {
+                  "start": 9552,
+                  "end": 9580
+                },
+                {
+                  "start": 9600,
+                  "end": 9600
+                },
+                {
+                  "start": 9604,
+                  "end": 9604
+                },
+                {
+                  "start": 9608,
+                  "end": 9608
+                },
+                {
+                  "start": 9612,
+                  "end": 9612
+                },
+                {
+                  "start": 9616,
+                  "end": 9619
+                },
+                {
+                  "start": 9632,
+                  "end": 9633
+                },
+                {
+                  "start": 9642,
+                  "end": 9644
+                },
+                {
+                  "start": 9650,
+                  "end": 9650
+                },
+                {
+                  "start": 9658,
+                  "end": 9658
+                },
+                {
+                  "start": 9660,
+                  "end": 9660
+                },
+                {
+                  "start": 9668,
+                  "end": 9668
+                },
+                {
+                  "start": 9674,
+                  "end": 9676
+                },
+                {
+                  "start": 9679,
+                  "end": 9689
+                },
+                {
+                  "start": 9702,
+                  "end": 9702
+                },
+                {
+                  "start": 9786,
+                  "end": 9788
+                },
+                {
+                  "start": 9791,
+                  "end": 9799
+                },
+                {
+                  "start": 9824,
+                  "end": 9824
+                },
+                {
+                  "start": 9827,
+                  "end": 9827
+                },
+                {
+                  "start": 9829,
+                  "end": 9830
+                },
+                {
+                  "start": 9833,
+                  "end": 9836
+                },
+                {
+                  "start": 9839,
+                  "end": 9839
+                },
+                {
+                  "start": 11360,
+                  "end": 11373
+                },
+                {
+                  "start": 11377,
+                  "end": 11383
+                },
+                {
+                  "start": 11799,
+                  "end": 11799
+                },
+                {
+                  "start": 42775,
+                  "end": 42785
+                },
+                {
+                  "start": 42888,
+                  "end": 42892
+                },
+                {
+                  "start": 64257,
+                  "end": 64258
+                },
+                {
+                  "start": 64285,
+                  "end": 64310
+                },
+                {
+                  "start": 64312,
+                  "end": 64316
+                },
+                {
+                  "start": 64318,
+                  "end": 64318
+                },
+                {
+                  "start": 64320,
+                  "end": 64321
+                },
+                {
+                  "start": 64323,
+                  "end": 64324
+                },
+                {
+                  "start": 64326,
+                  "end": 64335
+                },
+                {
+                  "start": 65056,
+                  "end": 65059
+                },
+                {
+                  "start": 65532,
+                  "end": 65532
+                }
+              ],
+              "diagnostics": []
+            },
+            "variationAxes": {
+              "status": "missing",
+              "axes": [],
+              "diagnostics": []
+            },
+            "nameRecords": [
+              {
+                "index": 0,
+                "nameId": 0,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Digitized data copyright (c) 2010 Google Corporation. \nCopyright (c) 2012 Red Hat, Inc."
+              },
+              {
+                "index": 1,
+                "nameId": 1,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Liberation Sans"
+              },
+              {
+                "index": 2,
+                "nameId": 2,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Regular"
+              },
+              {
+                "index": 3,
+                "nameId": 3,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Ascender - Liberation Sans"
+              },
+              {
+                "index": 4,
+                "nameId": 4,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Liberation Sans"
+              },
+              {
+                "index": 5,
+                "nameId": 5,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Version 2.1.5"
+              },
+              {
+                "index": 6,
+                "nameId": 6,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "LiberationSans"
+              },
+              {
+                "index": 7,
+                "nameId": 7,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Liberation is a trademark of Red Hat, Inc. registered in U.S. Patent and Trademark Office and certain other jurisdictions."
+              },
+              {
+                "index": 8,
+                "nameId": 8,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Ascender Corporation"
+              },
+              {
+                "index": 9,
+                "nameId": 9,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Steve Matteson"
+              },
+              {
+                "index": 10,
+                "nameId": 10,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Based on Arimo, which was designed by Steve Matteson as an innovative, refreshing sans serif design that is metrically compatible with Arial\u2122. Arimo offers improved on-screen readability characteristics and the pan-European WGL character set and solves the needs of developers looking for width-compatible fonts to address document portability across platforms."
+              },
+              {
+                "index": 11,
+                "nameId": 11,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "http://www.ascendercorp.com/"
+              },
+              {
+                "index": 12,
+                "nameId": 12,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "http://www.ascendercorp.com/typedesigners.html"
+              },
+              {
+                "index": 13,
+                "nameId": 13,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Licensed under the SIL Open Font License, Version 1.1"
+              },
+              {
+                "index": 14,
+                "nameId": 14,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "http://scripts.sil.org/OFL"
+              },
+              {
+                "index": 15,
+                "nameId": 0,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Digitized data copyright (c) 2010 Google Corporation. \nCopyright (c) 2012 Red Hat, Inc."
+              },
+              {
+                "index": 16,
+                "nameId": 1,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Liberation Sans"
+              },
+              {
+                "index": 17,
+                "nameId": 2,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Regular"
+              },
+              {
+                "index": 18,
+                "nameId": 3,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Ascender - Liberation Sans"
+              },
+              {
+                "index": 19,
+                "nameId": 4,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Liberation Sans"
+              },
+              {
+                "index": 20,
+                "nameId": 5,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Version 2.1.5"
+              },
+              {
+                "index": 21,
+                "nameId": 6,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "LiberationSans"
+              },
+              {
+                "index": 22,
+                "nameId": 7,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Liberation is a trademark of Red Hat, Inc. registered in U.S. Patent and Trademark Office and certain other jurisdictions."
+              },
+              {
+                "index": 23,
+                "nameId": 8,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Ascender Corporation"
+              },
+              {
+                "index": 24,
+                "nameId": 9,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Steve Matteson"
+              },
+              {
+                "index": 25,
+                "nameId": 10,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Based on Arimo, which was designed by Steve Matteson as an innovative, refreshing sans serif design that is metrically compatible with Arial\u2122. Arimo offers improved on-screen readability characteristics and the pan-European WGL character set and solves the needs of developers looking for width-compatible fonts to address document portability across platforms."
+              },
+              {
+                "index": 26,
+                "nameId": 11,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "http://www.ascendercorp.com/"
+              },
+              {
+                "index": 27,
+                "nameId": 12,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "http://www.ascendercorp.com/typedesigners.html"
+              },
+              {
+                "index": 28,
+                "nameId": 13,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Licensed under the SIL Open Font License, Version 1.1"
+              },
+              {
+                "index": 29,
+                "nameId": 14,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "http://scripts.sil.org/OFL"
+              }
+            ]
+          }
+        ]
+      },
+      "diagnostics": [],
+      "licenseEvidence": {
+        "isSourceComplete": true,
+        "isAnalysisComplete": true,
+        "registry": {
+          "licenseListVersion": "3.29.0",
+          "licensesSha256": "47d1cc681abe31166b342b6cc4aab13a6ba8ea5c48794697fe3bf8b1dbaf509a",
+          "exceptionsSha256": "59ee7c150de521d635cbf9367b8cf543b8da6781ea3ac1c073d305524f84ada2"
+        },
+        "nameSources": [
+          {
+            "faceIndex": 0,
+            "faceSource": "container",
+            "sourceStatus": "complete",
+            "records": [
+              {
+                "index": 13,
+                "nameId": 13,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "Licensed under the SIL Open Font License, Version 1.1"
+              },
+              {
+                "index": 14,
+                "nameId": 14,
+                "platformId": 1,
+                "encodingId": 0,
+                "languageId": 0,
+                "languageTag": null,
+                "value": "http://scripts.sil.org/OFL"
+              },
+              {
+                "index": 28,
+                "nameId": 13,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "Licensed under the SIL Open Font License, Version 1.1"
+              },
+              {
+                "index": 29,
+                "nameId": 14,
+                "platformId": 3,
+                "encodingId": 1,
+                "languageId": 1033,
+                "languageTag": null,
+                "value": "http://scripts.sil.org/OFL"
+              }
+            ],
+            "hints": [
+              {
+                "identifier": "OFL-1.1",
+                "identifierKind": "spdx",
+                "ruleId": "FLA002",
+                "recordIndex": 13
+              },
+              {
+                "identifier": "OFL",
+                "identifierKind": "family",
+                "ruleId": "FLA004",
+                "recordIndex": 14
+              },
+              {
+                "identifier": "OFL-1.1",
+                "identifierKind": "spdx",
+                "ruleId": "FLA002",
+                "recordIndex": 28
+              },
+              {
+                "identifier": "OFL",
+                "identifierKind": "family",
+                "ruleId": "FLA004",
+                "recordIndex": 29
+              }
+            ],
+            "spdxAnalysis": {
+              "isSourceComplete": true,
+              "isAnalysisComplete": true,
+              "diagnosticsTruncated": false,
+              "declarations": [],
+              "diagnostics": []
+            }
+          }
+        ],
+        "xmlSource": null,
+        "documents": [],
+        "conflicts": [],
+        "diagnostics": []
+      }
+    }
+  ]
+}

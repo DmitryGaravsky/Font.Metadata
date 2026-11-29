@@ -20,7 +20,7 @@ Before initiating publication of a candidate:
 
 These are maintainer review criteria, not additional checks automatically enforced by the release scripts. [Initial validation results](testing.md#independent-validation) describe the evaluated development package and coverage limits.
 
-The integrated adapter/tool uses the published Spdx.Expressions 1.1.0 package. Release verification restores that exact dependency from nuget.org and checks its packaged DLL and notices. Dependency availability does not replace the remaining release-readiness checks. The optional Unicode coverage and variation-axis sections have their own completeness and budget checks. See [Testing](testing.md#verification-layers) and [Processing untrusted fonts](security.md).
+The adapter and tool use Spdx.Expressions 1.1.1. Release verification restores that exact package from nuget.org and checks its DLL and notices. The optional Unicode coverage and variation-axis sections have their own completeness and budget checks. See [Testing](testing.md#verification-layers) and [Processing untrusted fonts](security.md).
 
 ## Version policy
 
@@ -98,10 +98,10 @@ See [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org
 ## Prepare locally
 
 ```powershell
-pwsh -File eng/prepare-release.ps1 -Tag v1.1.0
+pwsh -File eng/prepare-release.ps1 -Tag v1.2.0
 ```
 
-This performs the checks and writes `artifacts/release/1.1.0/`. It does not create a tag, contact publishing endpoints or publish files. Restore may download build dependencies from nuget.org. A local Git tag is not required.
+This performs the checks and writes `artifacts/release/1.2.0/`. The files stay local. Restore may download build dependencies from nuget.org. The command accepts the version as a tag name before a Git tag exists.
 
 ## Initiate a release
 
@@ -113,8 +113,8 @@ This performs the checks and writes `artifacts/release/1.1.0/`. It does not crea
 Once the workflow finishes and NuGet indexing completes:
 
 ```shell
-dotnet add package Font.Metadata --version 1.1.0
-dotnet tool install --global Font.Metadata.Tool --version 1.1.0
+dotnet add package Font.Metadata --version 1.2.0
+dotnet tool install --global Font.Metadata.Tool --version 1.2.0
 ```
 
 ## Recover from a failed release

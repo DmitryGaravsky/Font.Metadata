@@ -5,7 +5,7 @@
 | FontReadStatus | Meaning |
 | --- | --- |
 | NotRecognized | No recognized signature at the supplied origin; Metadata is null |
-| Complete | The container and baseline metadata (name, OS/2, head, maxp and applicable EOT data) were processed without loss. Optional sections report their own status. |
+| Complete | The container and baseline metadata (name, OS/2, head, maxp, applicable EOT data and WOFF extended XML) were processed without loss. Optional sections report their own status. |
 | Partial | Usable metadata survives malformed data, an unsupported feature or a limit |
 | Failed | A data failure or resource limit prevented usable metadata extraction |
 | Unsupported | A recognized format, version or encoding is unavailable, without usable metadata |
@@ -67,6 +67,7 @@ Decoded offsets are never added to a compressed anchor. Both coordinates remain 
 | --- | --- |
 | FM_INVALID_CONTAINER | Malformed WOFF/WOFF2 header, layout or optional block framing |
 | FM_INVALID_COMPRESSED_DATA | Invalid/truncated stream, checksum, extra input/output or MTX/RLE failure |
+| FM_INVALID_XML_METADATA | Extended WOFF metadata does not parse as a supported UTF-8 XML document |
 | FM_INVALID_EOT_HEADER | Invalid EOT fields, strings, padding, root checksum or signature framing |
 | FM_UNSUPPORTED_TRANSFORM | Unknown transformation version |
 | FM_UNSUPPORTED_FLAGS | Unsupported EOT payload flags |
@@ -97,3 +98,25 @@ Expected malformed-data failures produce results through Inspect. Invalid argume
 `FM_INVALID_HEAD_TABLE` and `FM_INVALID_MAXP_TABLE` mark truncated or malformed headers. `FM_UNSUPPORTED_TABLE_VERSION` identifies an unknown version. `FM_NONCONFORMANT_HEAD` warns about unitsPerEm outside 16–16384. Diagnostics carry the face index, table tag, source offset or compressed-block anchor, and decoded table offset where available.
 
 For `FM_LIMIT_EXCEEDED`, `FontDiagnostic.LimitReason` gives the exact property name from `FontReadLimits`, such as `MaxExpansionRatio`, `MaxTotalDecodedBytes` or `MaxRetainedDecodedBytes`. When several decompression budgets are exhausted together, the smallest remaining allowance is reported, with expansion ratio first on a tie. Other diagnostic codes can omit this field.
+
+## Combined license evidence
+
+The combined report retains the original inspection and the native name, document and SPDX diagnostics. Its own codes identify acquisition, binding and report limits.
+
+| Code | Meaning |
+| --- | --- |
+| FLR_DOCUMENT_COUNT_LIMIT | The report omitted inputs after reaching its document count limit. |
+| FLR_DOCUMENT_BYTE_LIMIT | The supplied byte memory exceeded the per-document limit. |
+| FLR_TOTAL_DOCUMENT_BYTE_LIMIT | The supplied byte memory exceeded the remaining aggregate budget. |
+| FLR_DOCUMENT_INPUT_LIMIT | The caller reported a byte limit during acquisition. The CLI uses this code when its byte probe detects overflow. |
+| FLR_DOCUMENT_IO | The caller reported a document acquisition failure. |
+| FLR_DOCUMENT_INVALID_UTF8 | Admitted bytes failed UTF-8 decoding. The source carries their SHA-256 and exact bytes. |
+| FLR_BINDING_COUNT_LIMIT | The report omitted bindings after reaching its per-document binding limit. |
+| FLR_BINDING_RANGE | A binding section fell outside the document. The diagnostic carries the binding index. |
+| FLR_XML_VALUE_LIMIT | XML recognition reached the value count limit. |
+| FLR_XML_CHARACTER_LIMIT | XML recognition reached the UTF-16 character budget. |
+| FLR_XML_DECLARATION_LIMIT | XML recognition reached the SPDX attempt retention limit. |
+| FLR_XML_PARSE_LIMIT | An XML SPDX probe reached a parser limit. |
+| FLR_CONFLICT_COMPARISON_LIMIT | The report exhausted its same-subject pair budget. |
+
+See the [combined report API](api.md#combined-license-evidence) for statuses, limits and original source locations.

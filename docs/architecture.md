@@ -1,12 +1,12 @@
 # Architecture
 
-The repository contains a .NET 10 metadata library, an optional SPDX adapter, a CLI and three NUnit test projects. The library implements SFNT/TTC, WOFF, WOFF2 and EOT reading. The CLI exposes inspect, plain/JSON reports, binary stdin and optional license evidence. License evidence analysis is an independent operation on decoded records.
+The repository contains a .NET 10 metadata library, an optional SPDX adapter, a CLI and three NUnit test projects. The library implements SFNT/TTC, WOFF, WOFF2 and EOT reading. The CLI exposes inspect, plain/JSON reports, binary stdin and optional license evidence. The SPDX adapter combines face records, container XML and explicitly supplied documents after inspection.
 
 ## Domain model
 
 | Term | Current representation and boundary |
 | --- | --- |
-| Container | One supplied input origin. `FontMetadata` describes its format, available faces and independent EOT header facts; `FontInspectionResult` adds overall status and diagnostics. No public `FontContainer` type exists. |
+| Container | One supplied input origin. `FontMetadata` describes its format, available faces, independent EOT header facts and optional extended WOFF XML; `FontInspectionResult` adds overall status and diagnostics. No public `FontContainer` type exists. |
 | Font | A general domain term, not an additional public object or a globally identified font family. A file can contain several faces. |
 | Face | `FontMetadata.Face`, with its original container index, source, decoded records, preferred values and section statuses. An unreadable bounded face can remain a placeholder. |
 | Table | A tagged logical SFNT data section. Physical ranges and decoded buffers are internal; the public API exposes name/OS/2 metadata and optional cmap/fvar sections with their own status. |
@@ -21,7 +21,8 @@ Input container → FontInspectionResult (status + diagnostics)
                             │    ├── NameRecords → preferred values / license evidence
                             │    ├── UnicodeCoverage → selected cmap and scalar ranges (opt-in)
                             │    └── VariationAxes → ordered fvar axes and name IDs (opt-in)
-                            └── Eot: independent header facts, when available
+                            ├── Eot: independent header facts, when available
+                            └── XmlMetadata: one container block with status, verified bytes and fields
 ```
 
 TTC/OTC and WOFF2 collection faces can reference shared tables. Physical sharing does not merge faces or renumber their records; internal caches can reuse immutable decoded data, while diagnostics identify each affected face. Table ownership is therefore not a tree of exclusive byte buffers. Physical offsets and logical table offsets remain separate coordinates.
@@ -34,7 +35,7 @@ When requested, each face exposes immutable `UnicodeCoverage` and `VariationAxes
 | --- | --- |
 | Metadata first | Extract supported metadata without rendering, shaping, installation or a complete OpenType validator. |
 | Common model | Share face/record contracts across containers; keep EOT header facts separate and format-specific parsing internal. |
-| Preserve evidence | Keep decoded values, duplicates, original indexes and provenance. Raw source-byte retention is not provided. |
+| Preserve evidence | Keep decoded values, duplicates, original indexes and provenance. Name records carry decoded values, and extended XML retains its verified decompressed bytes. |
 | Partial results | Recover only through verified ranges; report container and section completeness independently. |
 | Bounded processing | Account for work across the operation, including failed decoding and shared data. Budgets and cancellation do not establish a hard process-memory or time ceiling. |
 | Deterministic metadata | For the same package, input and options, selection and evidence ordering do not depend on process culture. This is not a promise of identical OS I/O messages or results across different package versions. |
@@ -54,7 +55,7 @@ Font.Metadata/
 ├── Directory.Packages.props        central dependency versions
 ├── global.json                     .NET SDK selection
 ├── NuGet.Config                    public dependency source
-├── Font.Metadata.Spdx/             optional NAME expression and external document analyzers
+├── Font.Metadata.Spdx/             optional SPDX and combined license evidence analyzers
 ├── Font.Metadata.Spdx.Tests/       source, limit and native outcome contracts
 ├── Font.Metadata/
 │   ├── FontMetadata.cs                  immutable metadata and nested models
@@ -109,6 +110,8 @@ Font.Metadata/
 
 Source folders group responsibilities without defining additional public namespaces. Reading owns the operations, options, limits and strict-read exceptions; Inspection owns outcomes and completeness; Diagnostics owns diagnostic evidence and classification; Licensing owns independent license indications. Matching helpers use Fonts.Metadata.Internal under Licensing/Internal. Public types remain in `Fonts.Metadata`, and parsing helpers remain internal in `Fonts.Metadata.Internal` under `Reading/Internal`. The CLI and test projects keep their existing layouts.
 
+The optional report analyzer receives the completed inspection and caller-supplied document bytes and bindings. It composes the existing name and external document analyses with recognition of container XML values. The report keeps each source once, with independent acquisition and analysis outcomes. Potential conflicts link back to the original declarations and binding indexes. The CLI acquires the explicit documents and serializes the same report. [Combined report API](api.md#combined-license-evidence)
+
 ## Dependencies
 
 ```text
@@ -134,6 +137,7 @@ The core reader has no application-layer dependencies, package dependencies or p
        │                                    │
        ▼                                    │
  owned file lifetime; bounded stream buffer │
+ synchronous or asynchronous input reads   │
  restore caller's seekable stream position  │
        └─────────────────┬──────────────────┘
                          ▼
@@ -215,7 +219,7 @@ External documents enter the optional SPDX adapter as caller-supplied text with 
 
 ## Runtime and validation boundaries
 
-All six projects target net10.0. The reader is self-contained. The optional adapter uses a pinned PackageReference; the published Spdx.Expressions 1.1.0 package is restored from nuget.org for local and CI builds. No product project references an external checkout. See [SPDX build](spdx.md#build-and-verification).
+All six projects target net10.0. The reader is self-contained. The optional adapter uses a pinned PackageReference to Spdx.Expressions 1.1.1. The repository NuGet configuration restores it from nuget.org. See [SPDX build](spdx.md#build-and-verification).
 
 Complete describes supported metadata extraction, not comprehensive font validity. See [Formats](formats.md) for exactly what is checked and [Testing](testing.md) for verification.
 
@@ -223,8 +227,8 @@ Complete describes supported metadata extraction, not comprehensive font validit
 
 ```text
 Validated arguments
-├── inspect → one font input → Inspect → optional analysis per face
-│                                     └── font report
+├── inspect → one font input → InspectAsync → optional analysis per face
+│                                          └── font report
 └── inspect-license → one file → bounded read, digest and UTF-8 decoding
                               └── Analyze document → document report
 Both commands stream per-source results and aggregate the exit status.

@@ -6,11 +6,11 @@
 | --- | --- | --- |
 | SFNT | 0x00010000, OTTO, true, typ1 | One face with name, OS/2, head and maxp metadata |
 | TTC/OTC | ttcf, version 1.0 or 2.0 | Faces in source order; shared table support |
-| WOFF | wOFF | Independent raw or zlib-compressed name, OS/2, head and maxp tables |
-| WOFF2 | wOF2 | Single fonts and collections with shared tables in a streamed Brotli payload, including name, OS/2, head and maxp |
+| WOFF | wOFF | Independent raw or zlib-compressed name, OS/2, head and maxp tables, plus extended XML when present |
+| WOFF2 | wOF2 | Single fonts and collections with shared tables in a streamed Brotli payload, including name, OS/2, head and maxp, plus one extended XML source per container when present |
 | EOT | Versions 0x00010000, 0x00020001, 0x00020002 at byte 8; magic 0x504C at byte 34, little-endian | Separate header; main/EUDC SFNT/CTF, raw/XOR/MTX with LZCOMP and optional RLE |
 
-All five readers expose an optional per-face table inventory in directory order. Collections report the declarations referenced by each face.
+All five readers expose an optional per-face table inventory in directory order and support the optional cmap and fvar reads. Collections report the declarations referenced by each face. See the [field map](../README.md#where-each-field-comes-from) for the reported values.
 
 Recognition only identifies a candidate container; a recognizable truncated header may fail parsing. Inputs without a recognized leading signature return `NotRecognized`. File extensions do not select a parser.
 
@@ -30,7 +30,13 @@ EOT header strings are strict UTF-16LE and remain separate from embedded names a
 
 EOT main and EUDC have fixed indexes 0 and 1 and their own flags. XOR is removed before MTX decoding. All three MTX streams are validated; if the first CTF stream is complete but a later stream fails, its metadata can survive only as Partial. An incomplete first stream or RLE result is not parsed. Nested collections/containers and unknown payload flags or MTX versions are unsupported. CTF metadata uses the SFNT reader, which already permits an empty unrelated loca table.
 
-Extended WOFF/WOFF2 XML and private block contents are not extracted or decoded. EOT root restrictions, signatures and outline reconstruction are outside the metadata API.
+Private block contents, EOT root restrictions, signatures and outline reconstruction are outside the metadata API.
+
+## Extended WOFF metadata
+
+When the header declares an extended XML block, the reader verifies the declared byte range, separation from other blocks, alignment and preceding padding before decoding. WOFF uses one zlib member and WOFF2 uses one Brotli member. Verification requires exact compressed input consumption, stream termination and the declared decompressed byte count. WOFF2 collections have one XML source shared by the container. The reader processes font tables before the optional XML block so that XML uses the remaining total decompression allowance.
+
+The reader extracts `uniqueid`, `vendor`, `credits` with ordered `credit` children, `description`, `license`, `copyright`, `trademark` and `licensee` from a well-formed UTF-8 document with an unqualified `metadata` root and `version="1.0"`. Unknown elements and extensions are available through the exact source bytes. Extraction permits repeated fields and does not validate the full WOFF metadata schema. It prohibits DTDs and never resolves external resources. Verified bytes remain available after XML errors or the element depth limit. See [API statuses](api.md#extended-woff-metadata), [WOFF 1.0](https://www.w3.org/TR/WOFF/#Metadata) and [WOFF 2.0](https://www.w3.org/TR/WOFF2/#Metadata).
 
 ## Optional face tables
 
@@ -89,7 +95,7 @@ A readable fsType survives a truncated or malformed vendor identifier. Vendor by
 
 ## Validation boundaries
 
-Variable and color fonts can supply the supported name/OS/2 metadata. The CLI shows design axes for faces with an fvar directory entry. Named instances, variation programs and color glyph data are outside the reader’s scope. General table enumeration and WOFF/WOFF2 XML metadata extraction are also unavailable.
+Variable and color fonts can supply the supported name/OS/2 metadata. The CLI shows design axes for faces with an fvar directory entry. Named instances, variation programs and color glyph data are outside the reader’s scope. Table inventory reports verified declarations.
 
 This is a metadata reader, not a rasterizer or comprehensive OpenType validator. It accepts metadata-only synthetic fonts and permits absent metadata tables, glyph outlines and family names. It does not validate glyph programs, SFNT table checksums, searchRange fields, DSIG signatures or full OS/2 metric layouts. It does not validate all table relationships between different TTC faces, beyond inspected directory protection and exact shared metadata reuse.
 

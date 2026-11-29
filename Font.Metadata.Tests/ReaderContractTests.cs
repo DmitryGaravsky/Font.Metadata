@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -95,6 +96,114 @@ namespace Fonts.Metadata.Tests {
             }
             finally { File.Delete(path); }
             Assert.Throws<FileNotFoundException>(() => FontMetadataReader.InspectFile(path));
+        }
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task AsyncShortReadsPreserveOwnershipAndUseTheCurrentOrigin(bool seekable) {
+            byte[] font = Example();
+            const int prefixLength = 7;
+            byte[] input = seekable ? new byte[prefixLength].Concat(font).ToArray() : font;
+            using(var stream = new ControlledStream(input, seekable, asyncOnly: true)) {
+                if(seekable)
+                    stream.Position = prefixLength;
+                var options = new FontReadOptions { IncludeTableInventory = true };
+                FontMetadata metadata = await FontMetadataReader.ReadAsync(stream, options);
+                Assert.That(metadata.Faces[0].FamilyName, Is.EqualTo("Example"));
+                Assert.That(metadata.Faces[0].TableInventory!.Status, Is.EqualTo(FontSectionStatus.Complete));
+                Assert.That(stream.BytesRead, Is.EqualTo(font.Length));
+                Assert.That(stream.Disposed, Is.False);
+                if(seekable)
+                    Assert.That(stream.Position, Is.EqualTo(prefixLength));
+            }
+        }
+        [TestCase(0, false)]
+        [TestCase(5, false)]
+        [TestCase(0, true)]
+        [TestCase(5, true)]
+        public async Task AsyncExactLimitUsesOneProbeAndObservesCancellationAfterIt(int extraBytes, bool cancelOnProbe) {
+            byte[] font = Example();
+            byte[] input = font.Concat(new byte[extraBytes]).ToArray();
+            using(var cancellation = new CancellationTokenSource())
+            using(var stream = new ControlledStream(input, asyncOnly: true, onProbe: cancelOnProbe ? cancellation.Cancel : null, probeAt: font.Length)) {
+                var options = new FontReadOptions { Limits = new FontReadLimits { MaxInputBytes = font.Length } };
+                if(cancelOnProbe) {
+                    var failure = await Assert.ThrowsAsync<OperationCanceledException>(() => FontMetadataReader.InspectAsync(stream, options, cancellation.Token));
+                    Assert.That(failure!.CancellationToken, Is.EqualTo(cancellation.Token));
+                }
+                else {
+                    var result = await FontMetadataReader.InspectAsync(stream, options, cancellation.Token);
+                    Assert.That(result.Status, Is.EqualTo(extraBytes == 0 ? FontReadStatus.Complete : FontReadStatus.Failed));
+                    if(extraBytes != 0)
+                        Assert.That(result.Diagnostics.Single().LimitReason, Is.EqualTo(nameof(FontReadLimits.MaxInputBytes)));
+                }
+                Assert.That(stream.ProbeCount, Is.EqualTo(1));
+                Assert.That(stream.BytesRead, Is.EqualTo(font.Length + Math.Min(extraBytes, 1)));
+                Assert.That(stream.Position, Is.Zero);
+                Assert.That(stream.Disposed, Is.False);
+            }
+        }
+        [Test]
+        public async Task AsyncPipeCanCancelWhileWaitingForData() {
+            string pipeName = "font-reader-" + Guid.NewGuid().ToString("N");
+            using(var server = new NamedPipeServerStream(pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+            using(var client = new NamedPipeClientStream(".", pipeName, PipeDirection.In, PipeOptions.Asynchronous))
+            using(var cancellation = new CancellationTokenSource()) {
+                Task connected = server.WaitForConnectionAsync();
+                await client.ConnectAsync(5000);
+                await connected;
+                Task<FontInspectionResult> inspection = FontMetadataReader.InspectAsync(client, cancellationToken: cancellation.Token);
+                Assert.That(inspection.IsCompleted, Is.False);
+                cancellation.Cancel();
+                var failure = await Assert.CatchAsync<OperationCanceledException>(() => inspection.WaitAsync(TimeSpan.FromSeconds(5)));
+                Assert.That(failure!.CancellationToken, Is.EqualTo(cancellation.Token));
+                Assert.That(client.IsConnected, Is.True);
+            }
+        }
+        [Test]
+        public async Task AsyncStreamFailuresPropagateAndRestorePosition() {
+            using(var stream = new ControlledStream(Example(), throwIo: true, asyncOnly: true)) {
+                stream.Position = 2;
+                await Assert.ThrowsAsync<IOException>(() => FontMetadataReader.InspectAsync(stream));
+                Assert.That(stream.Position, Is.EqualTo(2));
+                Assert.That(stream.Disposed, Is.False);
+                var options = new FontReadOptions { Limits = new FontReadLimits { MaxInputBytes = 0 } };
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => FontMetadataReader.InspectAsync(stream, options));
+                await Assert.CatchAsync<OperationCanceledException>(() => FontMetadataReader.InspectAsync(stream, cancellationToken: new CancellationToken(true)));
+            }
+            await Assert.ThrowsAsync<ArgumentNullException>(() => FontMetadataReader.InspectAsync(null!));
+            var closed = new MemoryStream();
+            closed.Dispose();
+            await Assert.ThrowsAsync<ArgumentException>(() => FontMetadataReader.InspectAsync(closed));
+            using(var stream = new ControlledStream(Sfnt(("name", new byte[1])), asyncOnly: true)) {
+                var failure = await Assert.ThrowsAsync<FontReadException>(() => FontMetadataReader.ReadAsync(stream));
+                Assert.That(failure!.Result.Status, Is.EqualTo(FontReadStatus.Failed));
+                Assert.That(stream.Position, Is.Zero);
+                Assert.That(stream.Disposed, Is.False);
+            }
+        }
+        [Test]
+        public async Task AsyncFileOverloadsCloseFilesAfterSuccessAndStrictFailure() {
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllBytes(path, Example());
+                var options = new FontReadOptions { IncludeTableInventory = true };
+                Assert.That((await FontMetadataReader.InspectFileAsync(path, options)).Status, Is.EqualTo(FontReadStatus.Complete));
+                Assert.That((await FontMetadataReader.ReadFileAsync(path, options)).Faces[0].TableInventory, Is.Not.Null);
+                byte[] names = Names(Name.Text(FamilyNameId, "A"));
+                U16(names, 0, 2);
+                File.WriteAllBytes(path, Sfnt(("name", names)));
+                var unsupported = await FontMetadataReader.InspectFileAsync(path);
+                Assert.That(unsupported.Status, Is.EqualTo(FontReadStatus.Unsupported));
+                var failure = await Assert.ThrowsAsync<FontFeatureNotSupportedException>(() => FontMetadataReader.ReadFileAsync(path));
+                Assert.That(failure!.Result.Status, Is.EqualTo(unsupported.Status));
+                using(var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+                    Assert.That(exclusive.Length, Is.GreaterThan(0));
+                }
+            }
+            finally { File.Delete(path); }
+            await Assert.ThrowsAsync<FileNotFoundException>(() => FontMetadataReader.InspectFileAsync(path));
+            await Assert.CatchAsync<OperationCanceledException>(() => FontMetadataReader.ReadFileAsync(path, cancellationToken: new CancellationToken(true)));
+            await Assert.ThrowsAsync<ArgumentException>(() => FontMetadataReader.InspectFileAsync(" "));
         }
         [Test]
         public void InvalidArgumentsAndLimitsAreNotMalformedFontResults() {
@@ -211,16 +320,22 @@ namespace Fonts.Metadata.Tests {
             const int ShortReadSize = 3;
             const string InjectedFailureMessage = "Injected read failure.";
             readonly MemoryStream inner;
-            readonly bool seekable, throwIo;
-            readonly Action? afterRead;
-            internal ControlledStream(byte[] data, bool seekable = true, bool throwIo = false, Action? afterRead = null) {
+            readonly bool seekable, throwIo, asyncOnly;
+            readonly Action? afterRead, onProbe;
+            readonly int probeAt;
+            internal ControlledStream(byte[] data, bool seekable = true, bool throwIo = false, Action? afterRead = null,
+                bool asyncOnly = false, Action? onProbe = null, int probeAt = -1) {
                 inner = new MemoryStream(data);
                 this.seekable = seekable;
                 this.throwIo = throwIo;
                 this.afterRead = afterRead;
+                this.asyncOnly = asyncOnly;
+                this.onProbe = onProbe;
+                this.probeAt = probeAt;
             }
             internal bool Disposed { get; private set; }
             internal int BytesRead { get; private set; }
+            internal int ProbeCount { get; private set; }
             public override bool CanRead { get { return !Disposed; } }
             public override bool CanSeek { get { return seekable; } }
             public override bool CanWrite { get { return false; } }
@@ -234,11 +349,26 @@ namespace Fonts.Metadata.Tests {
                 }
             }
             public override int Read(byte[] buffer, int offset, int count) {
+                if(asyncOnly)
+                    throw new InvalidOperationException("Expected asynchronous input.");
+                return ReadChunk(buffer.AsSpan(offset, count));
+            }
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) {
+                bool probe = BytesRead == probeAt;
+                int read = ReadChunk(buffer.Span);
+                if(probe) {
+                    Assert.That(buffer.Length, Is.EqualTo(1));
+                    ProbeCount++;
+                    onProbe?.Invoke();
+                }
+                return ValueTask.FromResult(read);
+            }
+            int ReadChunk(Span<byte> buffer) {
                 if(throwIo) {
                     inner.Position++;
                     throw new IOException(InjectedFailureMessage);
                 }
-                int result = inner.Read(buffer, offset, Math.Min(count, ShortReadSize));
+                int result = inner.Read(buffer.Slice(0, Math.Min(buffer.Length, ShortReadSize)));
                 BytesRead += result;
                 afterRead?.Invoke();
                 return result;

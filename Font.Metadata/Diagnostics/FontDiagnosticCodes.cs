@@ -11,6 +11,8 @@ namespace Fonts.Metadata {
         public const string InvalidContainer = "FM_INVALID_CONTAINER";
         /// <summary>A compressed stream is invalid, truncated or has excess input/output.</summary>
         public const string InvalidCompressedData = "FM_INVALID_COMPRESSED_DATA";
+        /// <summary>Extended WOFF XML is not readable as a supported metadata document.</summary>
+        public const string InvalidXmlMetadata = "FM_INVALID_XML_METADATA";
         /// <summary>An EOT header field, framing or root checksum is invalid.</summary>
         public const string InvalidEotHeader = "FM_INVALID_EOT_HEADER";
         /// <summary>A table transform version is unsupported.</summary>

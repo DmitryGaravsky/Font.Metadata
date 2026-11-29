@@ -83,6 +83,7 @@ namespace Fonts.Metadata.Internal {
         }
         internal bool IncludeUnicodeCoverage { get; init; }
         internal bool IncludeVariationAxes { get; init; }
+        internal FontXmlMetadata? XmlMetadata { get; set; }
         internal bool WantsOptionalTable(uint tag) {
             return (IncludeUnicodeCoverage && tag == ContainerLayout.CmapTag) ||
                 (IncludeVariationAxes && tag == ContainerLayout.FvarTag);

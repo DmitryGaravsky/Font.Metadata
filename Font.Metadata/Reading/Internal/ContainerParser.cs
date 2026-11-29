@@ -36,9 +36,13 @@ namespace Fonts.Metadata.Internal {
             var status = context.GetStatus();
             var faceSnapshot = ResultList<FontMetadata.Face>.Snapshot(context.Faces);
             var eotStatus = format == FontFormat.Eot ? context.EotStatus : FontSectionStatus.Missing;
-            var metadata = new FontMetadata(format, faceSnapshot, context.Eot, eotStatus);
+            var xml = context.XmlMetadata ?? UnreadXmlMetadata(format);
+            var metadata = new FontMetadata(format, faceSnapshot, context.Eot, eotStatus, xml);
             var diagnostics = context.Diagnostics.Freeze();
             return new FontInspectionResult(status, metadata, diagnostics);
+        }
+        internal static FontXmlMetadata? UnreadXmlMetadata(FontFormat format) {
+            return format is FontFormat.Woff or FontFormat.Woff2 ? new FontXmlMetadata(FontSectionStatus.NotRead) : null;
         }
     }
 }

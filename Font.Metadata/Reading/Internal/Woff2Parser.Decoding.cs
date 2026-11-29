@@ -1,8 +1,6 @@
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 
 namespace Fonts.Metadata.Internal {
     internal static partial class Woff2Parser {
@@ -62,7 +60,9 @@ namespace Fonts.Metadata.Internal {
                     }
                     // Even with no selected tables, consume and validate the entire Brotli stream.
                     buffers.Sort((left, right) => left.Offset.CompareTo(right.Offset));
-                    Decode(data.Slice(start, available), expected, buffers, context, budget);
+                    int selectedIndex = 0;
+                    BrotliBlockDecoder.Decode(data.Slice(start, available), expected, context, budget,
+                        (chunk, offset) => CopyTables(chunk, offset, buffers, ref selectedIndex));
                     complete = available == compressedLength;
                     if(available != compressedLength)
                         throw new InvalidDataException(ContainerMessages.Compression);
@@ -81,6 +81,7 @@ namespace Fonts.Metadata.Internal {
                 foreach(var table in buffers)
                     table.Buffer!.Dispose();
             }
+            WoffXmlMetadataReader.Read(data, MetadataOffset, PrivateOffset, start + compressedLength, true, context);
         }
         // Only completed face directories enter this list. Their references establish presence even
         // when a later descriptor prevents locating the compressed stream.
@@ -135,41 +136,6 @@ namespace Fonts.Metadata.Internal {
             if(table.Buffer == null || table.Written != table.Stored)
                 return TableMetadata.UnreadableEntry(tag, stopped);
             return context.ReadTable(tag, table.Buffer.Bytes, source, table.Offset, complete);
-        }
-        static void Decode(ReadOnlySpan<byte> input, long expected, List<Table> selected,
-            ReadingContext context, DecodeBudget budget) {
-            var decoder = new BrotliDecoder();
-            try {
-                var scratch = new byte[ReadingContext.CopyChunkSize];
-                int source = 0, selectedIndex = 0;
-                long produced = 0;
-                while(true) {
-                    context.CheckCancellation();
-                    int inputLength = Math.Min(ReadingContext.CopyChunkSize, input.Length - source);
-                    int outputLength = budget.OutputSize(scratch.Length);
-                    long remaining = budget.Remaining;
-                    var status = decoder.Decompress(input.Slice(source, inputLength), scratch.AsSpan(0, outputLength),
-                        out int consumed, out int written);
-                    source += consumed;
-                    int usable = (int)Math.Min(written, remaining);
-                    CopyTables(scratch.AsSpan(0, usable), produced, selected, ref selectedIndex);
-                    produced += written;
-                    budget.Charge(written);
-                    if(produced > expected)
-                        throw new InvalidDataException(ContainerMessages.Compression);
-                    if(status == OperationStatus.Done) {
-                        if(source != input.Length || produced != expected)
-                            throw new InvalidDataException(ContainerMessages.Compression);
-                        return;
-                    }
-                    if(status == OperationStatus.InvalidData || (consumed == 0 && written == 0) ||
-                        (status == OperationStatus.NeedMoreData && source == input.Length))
-                        throw new InvalidDataException(ContainerMessages.Compression);
-                }
-            }
-            finally {
-                decoder.Dispose();
-            }
         }
         static void CopyTables(ReadOnlySpan<byte> bytes, long offset, List<Table> tables, ref int index) {
             long end = offset + bytes.Length;
