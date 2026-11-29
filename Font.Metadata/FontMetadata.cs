@@ -6,9 +6,10 @@ namespace Fonts.Metadata {
     /// <summary>Immutable metadata from one font container. No input buffer or stream is retained.</summary>
     public sealed class FontMetadata {
         internal FontMetadata(FontFormat format, IReadOnlyList<Face>? faces = null,
-            EotHeader? eot = null, FontSectionStatus? eotStatus = null) {
+            EotHeader? eot = null, FontSectionStatus? eotStatus = null, FontXmlMetadata? xmlMetadata = null) {
             Format = format;
             Eot = eot;
+            XmlMetadata = xmlMetadata;
             EotHeaderStatus = eotStatus ?? (format == FontFormat.Eot ? FontSectionStatus.NotRead : FontSectionStatus.Missing);
             Faces = faces ?? ReadOnlyCollection<Face>.Empty;
         }
@@ -20,6 +21,8 @@ namespace Fonts.Metadata {
         public EotHeader? Eot { get; }
         /// <summary>Completeness of the EOT header; Missing for other container formats.</summary>
         public FontSectionStatus EotHeaderStatus { get; }
+        /// <summary>Extended WOFF or WOFF2 metadata, or null for other container formats.</summary>
+        public FontXmlMetadata? XmlMetadata { get; }
         /// <summary>Metadata of one face; table completeness is reported independently.</summary>
         public sealed class Face {
             internal Face(int index, uint? flavor, FontSectionStatus nameStatus = FontSectionStatus.NotRead,

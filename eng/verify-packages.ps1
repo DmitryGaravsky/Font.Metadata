@@ -397,6 +397,39 @@ foreach(int chunkSize in new[] { 1, 7, 4096 }) {
     }
 }
 Console.WriteLine("Packaged WOFF/WOFF2/EOT, provenance, budgets and strict zlib completion verified.");
+const string XmlContractFailureMessage = "Packaged extended WOFF XML contract failed.";
+byte[] originalXml = "<metadata version='1.0'><license id='publisher'><text lang='en'>Terms</text></license></metadata>"u8.ToArray();
+var xmlOptions = new FontReadOptions {
+    Limits = new FontReadLimits { MaxXmlMetadataBytes = originalXml.Length, MaxXmlDepth = 3 }
+};
+foreach(bool brotli in new[] { false, true }) {
+    byte[] webInput = brotli ? woff2 : MakeWoff(paddedName);
+    byte[] compressed = CompressBytes(originalXml, brotli);
+    int start = (webInput.Length + 3) & ~3;
+    var expanded = new byte[start + compressed.Length];
+    webInput.CopyTo(expanded, 0);
+    compressed.CopyTo(expanded, start);
+    Write32(expanded, 8, (uint)expanded.Length);
+    int field = brotli ? 28 : 24;
+    Write32(expanded, field, (uint)start);
+    Write32(expanded, field + 4, (uint)compressed.Length);
+    Write32(expanded, field + 8, (uint)originalXml.Length);
+    var metadata = FontMetadataReader.Read(expanded, xmlOptions);
+    if(metadata.XmlMetadata is not { Status: FontSectionStatus.Complete, XmlBytes: { } bytes,
+            Fields: [{ Element: "license", Id: "publisher", Values: [{ Language: "en", Value: "Terms" }] }] } ||
+        !System.Linq.Enumerable.SequenceEqual(bytes, originalXml) ||
+        FontMetadataReader.Read(expanded).XmlMetadata?.Status != FontSectionStatus.Complete ||
+        FontMetadataReader.Read(webInput).XmlMetadata?.Status != FontSectionStatus.Missing)
+        throw new Exception(XmlContractFailureMessage);
+    // Truncation excludes source bytes while preserving the independent face.
+    Write32(expanded, 8, (uint)(expanded.Length - 1));
+    Write32(expanded, field + 4, (uint)(compressed.Length - 1));
+    var truncated = FontMetadataReader.Inspect(expanded.AsSpan(0, expanded.Length - 1));
+    if(truncated.Status != FontReadStatus.Partial || truncated.Faces[0].NameTableStatus != FontSectionStatus.Complete ||
+        truncated.Metadata?.XmlMetadata is not { Status: FontSectionStatus.Invalid, XmlBytes: null })
+        throw new Exception(XmlContractFailureMessage);
+}
+Console.WriteLine("Packaged WOFF and WOFF2 extended metadata verified.");
 static byte[] CompressBytes(byte[] bytes, bool brotli) {
     using(var output = new System.IO.MemoryStream()) {
         using(System.IO.Stream encoder = brotli

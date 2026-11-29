@@ -6,7 +6,7 @@ The repository contains a .NET 10 metadata library, an optional SPDX adapter, a 
 
 | Term | Current representation and boundary |
 | --- | --- |
-| Container | One supplied input origin. `FontMetadata` describes its format, available faces and independent EOT header facts; `FontInspectionResult` adds overall status and diagnostics. No public `FontContainer` type exists. |
+| Container | One supplied input origin. `FontMetadata` describes its format, available faces, independent EOT header facts and optional extended WOFF XML; `FontInspectionResult` adds overall status and diagnostics. No public `FontContainer` type exists. |
 | Font | A general domain term, not an additional public object or a globally identified font family. A file can contain several faces. |
 | Face | `FontMetadata.Face`, with its original container index, source, decoded records, preferred values and section statuses. An unreadable bounded face can remain a placeholder. |
 | Table | A tagged logical SFNT data section. Physical ranges and decoded buffers are internal; the public API exposes name/OS/2 metadata and optional cmap/fvar sections with their own status. |
@@ -21,7 +21,8 @@ Input container → FontInspectionResult (status + diagnostics)
                             │    ├── NameRecords → preferred values / license evidence
                             │    ├── UnicodeCoverage → selected cmap and scalar ranges (opt-in)
                             │    └── VariationAxes → ordered fvar axes and name IDs (opt-in)
-                            └── Eot: independent header facts, when available
+                            ├── Eot: independent header facts, when available
+                            └── XmlMetadata: one container block with status, verified bytes and fields
 ```
 
 TTC/OTC and WOFF2 collection faces can reference shared tables. Physical sharing does not merge faces or renumber their records; internal caches can reuse immutable decoded data, while diagnostics identify each affected face. Table ownership is therefore not a tree of exclusive byte buffers. Physical offsets and logical table offsets remain separate coordinates.

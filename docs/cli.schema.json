@@ -568,6 +568,165 @@
         "eudcFontDataSize"
       ]
     },
+    "xmlMetadata": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "missing",
+            "invalid",
+            "notRead"
+          ]
+        },
+        "xmlBase64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "contentEncoding": "base64",
+          "contentMediaType": "application/xml"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/xmlMetadataField"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "xmlBase64",
+        "fields"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "complete"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "xmlBase64": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "fields": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "missing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "xmlBase64": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "xmlMetadataField": {
+      "type": "object",
+      "properties": {
+        "element": {
+          "enum": [
+            "uniqueid",
+            "vendor",
+            "credits",
+            "credit",
+            "description",
+            "license",
+            "copyright",
+            "trademark",
+            "licensee"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "language",
+              "value"
+            ]
+          }
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/xmlMetadataField"
+          }
+        }
+      },
+      "required": [
+        "element",
+        "id",
+        "url",
+        "name",
+        "role",
+        "direction",
+        "values",
+        "credits"
+      ]
+    },
     "metadata": {
       "type": "object",
       "properties": {
@@ -595,6 +754,9 @@
             }
           ]
         },
+        "xmlMetadata": {
+          "$ref": "#/$defs/xmlMetadata"
+        },
         "faces": {
           "type": "array",
           "items": {
@@ -607,7 +769,19 @@
         "eotHeaderStatus",
         "eot",
         "faces"
-      ]
+      ],
+      "dependentSchemas": {
+        "xmlMetadata": {
+          "properties": {
+            "format": {
+              "enum": [
+                "woff",
+                "woff2"
+              ]
+            }
+          }
+        }
+      }
     },
     "result": {
       "type": "object",

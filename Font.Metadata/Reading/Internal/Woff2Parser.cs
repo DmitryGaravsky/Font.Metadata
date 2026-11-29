@@ -25,6 +25,7 @@ namespace Fonts.Metadata.Internal {
                 context.Error(FontDiagnosticCodes.InvalidContainer, ContainerMessages.Header, 0);
                 return;
             }
+            WoffXmlMetadataReader.MarkMissing(data, MetadataOffset, context);
             uint flavor = MetadataTables.U32(data, FlavorOffset);
             bool collection = flavor == ContainerLayout.CollectionTag;
             if(!collection && !SfntParser.IsSupportedSfntFlavor(flavor)) {

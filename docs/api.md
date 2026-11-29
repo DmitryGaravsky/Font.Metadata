@@ -26,6 +26,7 @@ FontInspectionResult
 │   │   ├── UnicodeCoverage?        FontUnicodeCoverage
 │   │   ├── VariationAxes?          FontVariationAxes
 │   │   └── NameRecords             IReadOnlyList<FontMetadata.NameRecord>
+│   ├── XmlMetadata?               FontXmlMetadata (WOFF/WOFF2 container section)
 │   ├── EotHeaderStatus            FontSectionStatus
 │   └── Eot?                       FontMetadata.EotHeader (independent facts)
 └── Diagnostics                    IReadOnlyList<FontDiagnostic>
@@ -56,7 +57,7 @@ The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2
 | Enums and diagnostics | Existing enum values keep their numeric values and meanings. Handle unfamiliar values explicitly. Diagnostic codes and license rule IDs keep their meanings. Use codes for decisions and messages for display. |
 | Processing and recognition | Review changes to default limits, preferred-name selection and license recognition against existing inputs. Document observable fixes and rule or catalog updates. Retain exact source evidence, distinguish recognition and syntax profiles from registry identity, and preserve the meaning of source and analysis completeness. |
 
-An optional analysis owns its completeness, limits and diagnostics. A face-level Unicode coverage or variation-axis analysis may be incomplete while the default inspection still returns its verified names. Container-level evidence would retain its container source even when the container holds several faces. With such analyses disabled, existing calls retain their status and exception semantics, including errors already detected by container framing checks.
+An optional analysis owns its completeness, limits and diagnostics. A face-level Unicode coverage or variation-axis analysis may be incomplete while the default inspection still returns its verified names. Extended XML metadata retains its container source even when the container holds several faces. The WOFF XML section participates in overall completeness. With the optional face analyses disabled, container framing and baseline metadata still determine the inspection status and strict read outcome.
 
 The CLI publishes its own [versioned JSON contract](cli.md#json-contract-schema-version-1). The [package compatibility check](testing.md#package-compatibility) covers the two library packages.
 
@@ -185,6 +186,8 @@ Options and limits are sealed with init-only properties, so an operation can saf
 | `MaxExpansionRatio` | 1000 | Work per compressed unit divided by its compressed input length |
 | `MaxWoff2Tables` | 16384 | Global WOFF2 dictionary entries |
 | `MaxWoff2TableReferences` | 1048576 | All traversed collection references, including duplicates and skipped faces |
+| `MaxXmlMetadataBytes` | 1 MiB | Inclusive declared and verified decompressed XML length |
+| `MaxXmlDepth` | 32 | Inclusive XML element nesting with root at depth 1 |
 | `MaxRetainedDecodedBytes` | 64 MiB | Simultaneously live controlled buffer capacities, including LZ windows, XOR copies and resize overlap |
 
 All limits must be positive. `MaxInputBytes` must also be at most `Array.MaxLength - 1`. Invalid options throw before reading. These limits bound processing work, not exact managed heap use; strings, records, diagnostics and buffering have additional overhead.
@@ -212,6 +215,21 @@ A WOFF2 face limit still requires bounded traversal of the remaining descriptors
 Preferred string properties are `FamilyName`, `SubfamilyName`, `FullName`, `PostScriptName`, `Version`, `Copyright`, `Trademark`, `Manufacturer`, `Designer`, `Description`, `VendorUrl`, `DesignerUrl`, `LicenseDescription` and `LicenseUrl`.
 
 Each `FontMetadata.NameRecord` exposes `Index`, `NameId`, `PlatformId`, `EncodingId`, `LanguageId`, nullable `LanguageTag`, and unmodified decoded `Value`. Selection rules and supported encodings are in [Formats](formats.md).
+
+## Extended WOFF metadata
+
+WOFF and WOFF2 inspection always reports one `FontMetadata.XmlMetadata` section per container, including for a WOFF2 collection. The property is null for other formats.
+
+| Status | Meaning | `XmlBytes` |
+| --- | --- | --- |
+| `Complete` | The block was verified and supported fields were extracted | Exact decompressed bytes |
+| `Missing` | A complete header declares no block | Null |
+| `NotRead` | The block location was unavailable or a configured limit stopped inspection | Exact decompressed bytes after a depth failure, otherwise null |
+| `Invalid` | Block framing, compression, output length or document validation failed | Exact decompressed bytes after an XML failure, otherwise null |
+
+`Fields` is empty whenever extraction fails. Complete results preserve ordered fields, ordered credit entries and ordered localized text, including repeats. The zero-based positions within these sequences identify individual occurrences. Read `Text.Language` for an explicit `xml:lang` or legacy `lang`, with `xml:lang` taking precedence if both occur. An untagged value has a null language. Values contain parsed character data, including inline text and XML newline/entity processing. Use `XmlBytes` for exact source representation. IDs and URLs are strings supplied by the publisher.
+
+A block failure contributes a container diagnostic and affects overall completeness. `Inspect` can retain verified faces and XML bytes even when strict `Read` throws. The XML result is separate from the face name records and their license analyzers. See [format and recovery rules](formats.md#extended-woff-metadata).
 
 ## Optional catalog metadata
 

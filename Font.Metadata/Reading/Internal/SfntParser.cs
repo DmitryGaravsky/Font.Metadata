@@ -101,7 +101,8 @@ namespace Fonts.Metadata.Internal {
             var format = Recognize(prefix);
             var diagnostic = new FontDiagnostic(FontDiagnosticCodes.LimitExceeded,
                 FontDiagnosticSeverity.Error, FontDiagnosticCategory.LimitExceeded, Messages.InputLimit, limitReason: nameof(FontReadLimits.MaxInputBytes));
-            var metadata = format == FontFormat.Unknown ? null : new FontMetadata(format);
+            var xml = ContainerParser.UnreadXmlMetadata(format);
+            var metadata = format == FontFormat.Unknown ? null : new FontMetadata(format, xmlMetadata: xml);
             IReadOnlyList<FontDiagnostic> diagnostics = [diagnostic];
             return new FontInspectionResult(FontReadStatus.Failed, metadata, diagnostics);
         }

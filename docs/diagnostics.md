@@ -5,7 +5,7 @@
 | FontReadStatus | Meaning |
 | --- | --- |
 | NotRecognized | No recognized signature at the supplied origin; Metadata is null |
-| Complete | The container and baseline metadata (name, OS/2, head, maxp and applicable EOT data) were processed without loss. Optional sections report their own status. |
+| Complete | The container and baseline metadata (name, OS/2, head, maxp, applicable EOT data and WOFF extended XML) were processed without loss. Optional sections report their own status. |
 | Partial | Usable metadata survives malformed data, an unsupported feature or a limit |
 | Failed | A data failure or resource limit prevented usable metadata extraction |
 | Unsupported | A recognized format, version or encoding is unavailable, without usable metadata |
@@ -67,6 +67,7 @@ Decoded offsets are never added to a compressed anchor. Both coordinates remain 
 | --- | --- |
 | FM_INVALID_CONTAINER | Malformed WOFF/WOFF2 header, layout or optional block framing |
 | FM_INVALID_COMPRESSED_DATA | Invalid/truncated stream, checksum, extra input/output or MTX/RLE failure |
+| FM_INVALID_XML_METADATA | Extended WOFF metadata does not parse as a supported UTF-8 XML document |
 | FM_INVALID_EOT_HEADER | Invalid EOT fields, strings, padding, root checksum or signature framing |
 | FM_UNSUPPORTED_TRANSFORM | Unknown transformation version |
 | FM_UNSUPPORTED_FLAGS | Unsupported EOT payload flags |

@@ -4,9 +4,8 @@ using System.IO.Compression;
 
 namespace Fonts.Metadata.Internal {
     internal static class ZlibTableDecoder {
-        internal static void Decode(byte[] input, byte[] output, ReadingContext context) {
-            var budget = new DecodeBudget(context, input.Length);
-            budget.CheckDeclared(output.Length);
+        internal static void Decode(byte[] input, byte[] output, ReadingContext context, DecodeBudget budget,
+            bool probeDeclaredLength = false) {
             // Stream APIs do not expose inflater-consumed input or completion. Supplying one byte
             // at a time prevents read-ahead; throwing on an input over-read distinguishes truncated
             // trailers from completion without changing the host's strict-validation switch.
@@ -17,7 +16,10 @@ namespace Fonts.Metadata.Internal {
                     int offset = 0;
                     while(true) {
                         context.CheckCancellation();
-                        int count = decoder.Read(scratch, 0, budget.OutputSize(scratch.Length));
+                        int capacity = budget.OutputSize(scratch.Length);
+                        if(probeDeclaredLength)
+                            capacity = Math.Min(capacity, output.Length - offset + 1);
+                        int count = decoder.Read(scratch, 0, capacity);
                         budget.Charge(count);
                         if(count == 0)
                             break;

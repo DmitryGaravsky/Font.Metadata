@@ -62,6 +62,12 @@ namespace Fonts.Metadata.Tool {
         void WriteMetadata(FontMetadata metadata) {
             writer.WriteLine($"Format: {ReportValues.Format(metadata.Format)}");
             writer.WriteLine($"EOT header status: {ReportValues.Section(metadata.EotHeaderStatus)}");
+            if(metadata.XmlMetadata is { } xml) {
+                writer.WriteLine($"Extended XML metadata: {ReportValues.Section(xml.Status)}");
+                writer.WriteLine($"  Verified XML bytes: {Number(xml.XmlBytes?.Count)}");
+                foreach(var field in xml.Fields)
+                    WriteXmlField(field, "  ");
+            }
             if(metadata.Format == FontFormat.Eot) {
                 if(metadata.Eot is not { } eot) {
                     writer.WriteLine("EOT header: null");
@@ -189,6 +195,16 @@ namespace Fonts.Metadata.Tool {
             Token.ThrowIfCancellationRequested();
             writer.WriteLine($"{indent}Source record: index={Number(record.Index)}, nameId={Number(record.NameId)}, platformId={Number(record.PlatformId)}, encodingId={Number(record.EncodingId)}, languageId={Number(record.LanguageId)}, languageTag={Escape(record.LanguageTag)}");
             writer.WriteLine($"{indent}Value: {Escape(record.Value)}");
+        }
+        void WriteXmlField(FontXmlMetadata.Field field, string indent) {
+            Token.ThrowIfCancellationRequested();
+            writer.WriteLine($"{indent}{field.Element}: id={Escape(field.Id)}, url={Escape(field.Url)}, name={Escape(field.Name)}, role={Escape(field.Role)}, dir={Escape(field.Direction)}");
+            foreach(var text in field.Values) {
+                Token.ThrowIfCancellationRequested();
+                writer.WriteLine($"{indent}  Language={Escape(text.Language)}: {Escape(text.Value)}");
+            }
+            foreach(var credit in field.Credits)
+                WriteXmlField(credit, indent + "  ");
         }
         static string Number(long? value) {
             return value?.ToString(CultureInfo.InvariantCulture) ?? "null";

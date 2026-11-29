@@ -14,6 +14,7 @@ namespace Fonts.Metadata.Internal {
                 context.Error(FontDiagnosticCodes.InvalidContainer, ContainerMessages.Header, 0);
                 return;
             }
+            WoffXmlMetadataReader.MarkMissing(data, MetadataOffset, context);
             uint flavor = MetadataTables.U32(data, FlavorOffset);
             if(!SfntParser.IsSupportedSfntFlavor(flavor)) {
                 context.Error(FontDiagnosticCodes.UnsupportedFormat, ContainerMessages.UnsupportedFlavor, FlavorOffset,
@@ -39,6 +40,7 @@ namespace Fonts.Metadata.Internal {
             var tables = new Dictionary<uint, Entry>();
             var ranges = new List<Entry>();
             long sfntSize = ContainerLayout.SfntHeaderSize + (long)count * ContainerLayout.SfntRecordSize;
+            long declaredTablesEnd = directoryEnd;
             uint previous = 0;
             for(int i = 0; i < count; i++) {
                 context.CheckCancellation();
@@ -49,6 +51,7 @@ namespace Fonts.Metadata.Internal {
                     Original = MetadataTables.U32(data, record + OriginalLength)
                 };
                 sfntSize += ContainerLayout.Align(entry.Original);
+                declaredTablesEnd = Math.Max(declaredTablesEnd, entry.End);
                 if(tables.TryGetValue(tag, out var duplicate)) {
                     duplicate.Readable = entry.Readable = false;
                     context.Error(FontDiagnosticCodes.InvalidDirectory, ContainerMessages.Duplicate, record, 0, ContainerLayout.TagText(tag));
@@ -122,6 +125,7 @@ namespace Fonts.Metadata.Internal {
             }
             var face = context.CreateFace(0, flavor, names, os2, valid, cmap: cmap, fvar: fvar, head: head, maxp: maxp, inventory: inventory);
             context.Faces.Add(face);
+            WoffXmlMetadataReader.Read(data, MetadataOffset, PrivateOffset, declaredTablesEnd, false, context);
         }
         static bool AddOptional(ReadOnlySpan<byte> data, ReadingContext context, List<Entry> ranges,
             long directoryEnd, int size, int offsetField, int lengthField, int? originalField) {
@@ -193,7 +197,7 @@ namespace Fonts.Metadata.Internal {
                 using(var compressed = new DecodedBuffer(context, content.Length)) {
                     ContainerLayout.Copy(content, compressed.Bytes, context);
                     using(var output = new DecodedBuffer(context, (int)entry.Original)) {
-                        ZlibTableDecoder.Decode(compressed.Bytes, output.Bytes, context);
+                        ZlibTableDecoder.Decode(compressed.Bytes, output.Bytes, context, budget);
                         var source = context.NewSource(entry.Start, compressed: true);
                         return context.ReadTable(entry.Tag, output.Bytes, source, 0);
                     }

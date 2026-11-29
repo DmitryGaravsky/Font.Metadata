@@ -43,6 +43,7 @@ The tool preserves input order and repeated paths. It does not expand wildcards,
 font-metadata inspect Example.ttf
 font-metadata inspect One.ttf Two.woff2 --format json
 font-metadata inspect Variable.ttf --include-unicode-coverage --include-variation-axes --format json
+font-metadata inspect Example.woff2 --format json
 font-metadata inspect Example.eot --include-name-records --analyze-licenses
 font-metadata inspect - --format json
 font-metadata inspect --format plain -- -font.ttf
@@ -61,6 +62,8 @@ Plain reports show source, status, format, EOT header facts, faces, preferred fi
 
 `Complete` means complete supported metadata, not full font validation or permission to use a font. EOT header facts never replace face facts. Byte offsets remain relative to the input origin; compressed diagnostics may point to the compressed-block anchor. `tableByteOffset` is a separate logical table coordinate and must not be added to that anchor.
 
+For WOFF and WOFF2, plain output includes the extended XML status, verified byte count and escaped extracted fields. JSON includes the original decompressed bytes as Base64.
+
 ## JSON contract, schema version 1
 
 The [complete report with table inventory](examples/cli-complete.json) and the [EOT recovery report](examples/cli-eot-recovery.json) show the output of 1.1.0. The [1.0.0 report for the same EOT input](examples/cli-eot-recovery-1.0.0.json) illustrates schema-v1 compatibility. Package smoke tests validate all examples against the [JSON Schema](cli.schema.json).
@@ -71,7 +74,9 @@ Ordinary `inspect` includes `variationAxes` in plain and JSON output for each fa
 
 Unicode coverage is opt-in. With `--include-unicode-coverage`, JSON contains `includeUnicodeCoverage: true` and every reported face has a `unicodeCoverage` section. Each object carries its own `status` and `diagnostics`. Coverage reports the selected `platformId`, `encodingId`, `format` and inclusive integer ranges (`start`, `end`). Axes carry `index`, `tag`, `minimum`, `default`, `maximum`, `flags` and `nameId`. For localized axis labels, also request `--include-name-records`. Section-local errors are reported within the requested section. Existing container errors still affect the source status and exit code.
 
-The CLI projects library results into its own wire format. Package versions and `schemaVersion` evolve independently. A v1 consumer should check the version, read the fields it uses by name, and ignore additional optional properties. Existing required fields, JSON types, nullable values, source indexes, ordering of results and option-dependent presence keep their documented meanings. A new opt-in analysis may add optional properties within v1 when existing invocations and their exit codes keep their behavior.
+Every recognized WOFF/WOFF2 result in 1.2.0 includes `metadata.xmlMetadata` once, even for a WOFF2 collection. Earlier v1 reports can omit this field. It contains `status` (`complete`, `missing`, `invalid` or `notRead`), nullable `xmlBase64` and an ordered `fields` array. Each field contains `element`, nullable `id`, `url`, `name`, `role` and `direction`, plus ordered `values` and `credits` arrays. Each value contains nullable `language` and string `value`. Repeated entries remain separate. Recovery and limits follow the [reader contract](api.md#extended-woff-metadata).
+
+The CLI projects library results into its own wire format. Package versions and `schemaVersion` evolve independently. A v1 consumer should check the version, read the fields it uses by name, and ignore additional optional properties. Existing required fields, JSON types, nullable values, source indexes, ordering of results and option-dependent presence keep their documented meanings. Additional sections can add fields within v1. Inspection exit codes reflect the completeness of the supported sections the tool reads.
 
 Removing or renaming an existing field, changing its type or meaning, or emitting a new value in an existing closed schema enum requires a new schema version. During 1.x, existing v1 invocations must remain available if a later format is introduced. An unfamiliar status must never be interpreted as a successful inspection. Recognition results may evolve with documented rule or catalog updates. Compare the profiles and registry identity when comparing SPDX reports.
 

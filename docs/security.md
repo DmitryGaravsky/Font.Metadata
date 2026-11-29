@@ -22,10 +22,11 @@ Configure `FontReadOptions.Limits` for the application's workload. The [API limi
 | Decompression work | `MaxTotalDecodedBytes`, `MaxMtxPayloadBytes`, `MaxExpansionRatio` |
 | WOFF2 structure | `MaxWoff2Tables`, `MaxWoff2TableReferences` |
 | Controlled decoded buffers | `MaxRetainedDecodedBytes` |
+| Extended WOFF metadata | `MaxXmlMetadataBytes`, `MaxXmlDepth` |
 
 Per-face and per-table limits retain their documented scope; they are not a single global count of all objects. Total budgets remain shared across faces and EOT main/EUDC within one read operation. Recovery does not reset consumed work, and failed decode attempts are counted. Exact shared metadata can be reused within the operation.
 
-Input size alone does not bound decompression. WOFF checks selected zlib streams; WOFF2 streams Brotli output and retains selected metadata; MTX accounts for all decoded streams and optional RLE work. Container checks and decompression budgets remain separate from the size of the original input.
+Input size alone does not bound decompression. WOFF checks selected zlib streams; WOFF2 streams Brotli output and retains selected metadata; MTX accounts for all decoded streams and optional RLE work. Optional WOFF XML also uses the total decode budget and the per-stream expansion ratio. The retained capacity covers the exact XML output and, for WOFF zlib, its compressed copy while decoding. One output probe byte distinguishes an exact declaration from understated output. The XML reader prohibits DTDs and disables external resource resolution. Container checks and decompression budgets remain separate from the size of the original input.
 
 These controls do not impose an exact managed-heap or process-memory ceiling. Returned strings and records, caller input, stream buffering, runtime objects and codec internals have costs beyond controlled decoded-buffer capacity. Limits apply per operation; applications also control concurrency and how long results remain referenced.
 

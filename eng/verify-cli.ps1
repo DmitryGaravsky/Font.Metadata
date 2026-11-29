@@ -47,6 +47,38 @@ try {
     foreach($example in Get-ChildItem -LiteralPath $examples -Filter '*.json') {
         if(-not (Test-Json -LiteralPath $example.FullName -SchemaFile $schema)) { throw 'Documented JSON example is invalid.' }
     }
+    # WOFF fixture with one raw name table and an independently zlib-encoded XML member.
+    $webFont = [Convert]::FromHexString(
+        '774F464600010000000000B5000100000000003400000000000000580000005D00000065000000000000' +
+        '00006E616D6500000040000000180000001800000000000000010012000300010409000D00060000004D' +
+        '00490054789CB3C94D2D494C492C4954284B2D2ACECCCFB35532D43350B2B3C9C94C4ECD2B4E55C84CB1' +
+        '552A284DCAC92CCE482D028A97A456942854E4E658E524E6A5DB2AA5E629D985A416E516DBE88364EC6C' +
+        'F4A11A812C98D176000156235A')
+    [IO.File]::WriteAllBytes((Join-Path $PWD 'xml.woff'), $webFont)
+    $xmlJson = & $Executable @Prefix inspect xml.woff valid.ttf --format json 2> errors.txt
+    if($LASTEXITCODE -ne 0 -or (Get-Item errors.txt).Length -ne 0) { throw 'Extended XML CLI inspection failed.' }
+    $xmlReport = $xmlJson -join "`n"
+    if(-not (Test-Json -Json $xmlReport -SchemaFile $schema)) { throw 'Invalid extended XML report.' }
+    $xmlResult = $xmlReport | ConvertFrom-Json -AsHashtable
+    $section = $xmlResult.results[0].metadata.xmlMetadata
+    $originalXml = '<metadata version="1.0"><license id="publisher"><text xml:lang="en">Terms</text></license></metadata>'
+    if($xmlResult.schemaVersion -ne 1 -or
+        $section.status -cne 'complete' -or $section.fields[0].id -cne 'publisher' -or
+        $section.fields[0].values[0].language -cne 'en' -or
+        [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($section.xmlBase64)) -cne $originalXml -or
+        $xmlResult.results[1].metadata.Contains('xmlMetadata')) {
+        throw 'Installed/portable CLI lost extended XML evidence.'
+    }
+    foreach($field in @('format', 'bytes')) {
+        $invalidXml = $xmlReport | ConvertFrom-Json -AsHashtable
+        switch($field) {
+            'format' { $invalidXml.results[0].metadata.format = 'sfnt' }
+            'bytes' { $invalidXml.results[0].metadata.xmlMetadata.xmlBase64 = $null }
+        }
+        if(Test-Json -Json ($invalidXml | ConvertTo-Json -Depth 100) -SchemaFile $schema -ErrorAction SilentlyContinue) {
+            throw ("Schema accepted invalid XML report {0}." -f $field)
+        }
+    }
     $inventoryJson = & $Executable @Prefix inspect valid.ttf partial.ttf --include-table-inventory --format json
     if($LASTEXITCODE -ne 1) { throw 'Inventory inspection lost the partial result.' }
     $inventoryText = $inventoryJson -join [Environment]::NewLine

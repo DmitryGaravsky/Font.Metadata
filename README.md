@@ -16,6 +16,7 @@ Read names, attribution and declared license information from **TrueType/OpenTyp
 
 - **One metadata API across containers:** inspect individual fonts and collections through the same reader, retaining each face's original index.
 - **Useful results from damaged inputs:** preserve independently readable metadata, with per-table statuses and structured diagnostics that distinguish missing data from unreadable data.
+- **Extended web-font metadata.** WOFF and WOFF2 inspection includes XML attribution and license fields, with verified source bytes.
 - **Catalog metadata:** collect variation axes and compact Unicode coverage ranges per face, with a separate reading status for each section.
 - **Traceable license evidence:** follow an embedded hint to its original name record. For an external license document, retain its SHA-256 and the exact text and UTF-16 offsets behind each finding.
 - **Offline inspection:** the core reader has no third-party runtime dependencies; optional SPDX expression analysis uses the pinned offline Spdx.Expressions package.
@@ -167,7 +168,7 @@ Ordinary CLI `inspect` reports design axes for each face whose directory declare
 
 Use `--include-unicode-coverage` to report inclusive Unicode scalar ranges mapped to nonzero glyph IDs. The reader selects one supported Unicode `cmap` subtable, preferring format 12 to format 4. In the .NET API, both reads are opt-in through `FontReadOptions.IncludeVariationAxes` and `FontReadOptions.IncludeUnicodeCoverage`.
 
-Reading starts at the supplied input origin. The library does not search for embedded fonts, render glyphs or perform shaping. WOFF/WOFF2 XML metadata is not extracted. Supported table versions, encodings and container details are documented in [Formats](docs/formats.md).
+Reading starts at the supplied input origin. The library does not search for embedded fonts, render glyphs or perform shaping. Supported table versions, encodings and container details are documented in [Formats](docs/formats.md).
 
 `Complete` describes supported metadata extraction; it does not certify font validity, safety for rendering, or licensing. OS/2 `fsType` is exposed as raw embedding flags, separately from license evidence.
 
