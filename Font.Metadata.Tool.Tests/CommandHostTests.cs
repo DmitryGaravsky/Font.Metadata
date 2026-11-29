@@ -56,7 +56,7 @@ namespace Fonts.Metadata.Tool.Tests {
         }
         [Test]
         public async Task AwaitingRealAsynchronousPipeCanBeCancelled() {
-            string pipeName = "font-cli-" + Guid.NewGuid().ToString("N");
+            string pipeName = Guid.NewGuid().ToString("N");
             using(var server = new NamedPipeServerStream(pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
             using(var client = new NamedPipeClientStream(".", pipeName, PipeDirection.In, PipeOptions.Asynchronous))
             using(var cancellation = new CancellationTokenSource())
