@@ -28,12 +28,14 @@ Inspection is explicit; a bare filename is not a command. No arguments display h
 | `--include-name-records` | off | All available decoded name records, including unknown IDs and duplicates |
 | `--analyze-licenses` | off | Per-face license indications with their complete source records |
 | `--analyze-spdx` | off | Independent whole-record SPDX expression attempts, native outcomes and source evidence |
+| `--license-evidence` | off | Combined source-preserving license report. Requires JSON |
+| `--license-document KIND SCOPE RANGE PATH` | none | Explicit external document and binding for a single font in the combined report. Repeat for more bindings or sources |
 | `--include-unicode-coverage` | off | Per-face cmap selection, section status and inclusive Unicode scalar ranges |
 | `--include-variation-axes` | declared tables only | Report fvar status for every face, including missing or unreadable directories |
 | `--include-table-inventory` | off | Per-face directory status and entries with tags, lengths and transform information |
 | `--max-input-bytes N` | 134217728 | Maximum bytes per source; other library decoding limits still apply |
 
-Values must be separate arguments; `--format=json`, aliases, repeated options and mixed help/inspection requests are invalid. N is ASCII decimal digits without signs, separators or suffixes, in 1..Array.MaxLength-1. Leading zeros are allowed. At least one source is required. All arguments are validated before any input is opened.
+Values must be separate arguments. `--format=json`, aliases and mixed help/inspection requests are invalid. Only `--license-document` may be repeated. N is ASCII decimal digits without signs, separators or suffixes, in 1..Array.MaxLength-1. Leading zeros are allowed. At least one source is required. All arguments are validated before any input is opened.
 
 Before `--`, `-` is binary stdin and must be the sole source. After `--`, every token is a literal path, including `-` or `--help`. Use `--` or a `./` prefix for filenames beginning with a dash. Empty/whitespace-only paths and NUL are invalid arguments.
 
@@ -127,6 +129,20 @@ With --analyze-licenses, each face gains `licenseAnalysis` with `isSourceComplet
 Source completeness follows the name-table status, not the overall font or OS/2 state. A complete or missing name table can yield true and no hints. This does not prove absence of a license or complete recognition coverage. Conflicting indications remain visible. Family is not converted to an individual SPDX ID, and expressions are not synthesized or simplified.
 
 The tool never derives ownership, approval or licensing permission from hints or fsType/EOT flags, follows links, or searches adjacent license files. Hints do not change exit status. See [license rules and boundaries](licensing.md).
+
+## Combined license evidence
+
+`inspect --license-evidence --format json` adds `results[].licenseEvidence` to each inspected font result. `--license-document` requires this mode and a single font file or stdin. Specify the document role (`license` or `notice`), scope, range and path. The scope is `unknown`, `container`, `face:container:0` (substitute the original source and index, including `eotMain` or `eotEudc`), or `family:<name>`. The range is `all` or a zero-based UTF-16 `start:length`, counting any leading BOM. Every repetition with the same literal path and role adds a binding to one document source.
+
+```shell
+font-metadata inspect Example.woff2 --format json --license-evidence
+font-metadata inspect Example.woff2 --format json --license-evidence --license-document license container all OFL.txt --license-document notice unknown all NOTICE
+font-metadata inspect Example.ttf --format json --license-evidence --license-document license face:container:0 17148:4693 LICENSE
+```
+
+The summary contains the SPDX registry, independent source and analysis completeness, face-based `nameSources`, a single `xmlSource`, `documents`, potential `conflicts` and diagnostics. Name record indexes are original table indexes. XML field and text indexes address `metadata.xmlMetadata.fields` and the field's `values`. The original decompressed bytes remain in `metadata.xmlMetadata.xmlBase64`. Document findings include verbatim text, UTF-16 offsets and indexes into the source's `bindings`. An empty binding list on a finding leaves its relationship unknown.
+
+The CLI reads external documents as UTF-8, with up to 16 documents, 1 MiB each and 4 MiB of admitted bytes per report. It probes at most one byte past the smaller of the remaining aggregate byte budget and the per-document limit. A byte-limit or decoding failure produces exit 1, and a document I/O failure produces exit 3. The font's own status remains in `results[].status`. Potential conflicts and unresolved SPDX references are reported as evidence. See the [API contract](api.md#combined-license-evidence) for comparison rules and the [schema](cli.schema.json) for the JSON contract.
 
 ## Exit codes
 

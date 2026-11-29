@@ -285,6 +285,40 @@ There is no embedded-font search API. The [CLI](cli.md) exposes inspection and o
 
 The optional `Font.Metadata.Spdx` package adds `FontSpdxAnalyzer`, `FontSpdxOptions`, `FontSpdxAnalysis`, `FontSpdxDeclaration` and `FontSpdxDiagnostic` in `Fonts.Metadata`. It reuses native AST and validation types from the `Spdx.Expressions` namespace; import that namespace when supplying the registry or parser/validation options. See [the complete API, recognition and limit contract](spdx.md). The reader and legacy hint API remain independent.
 
+## Combined license evidence
+
+`FontLicenseReportAnalyzer.Analyze` in `Font.Metadata.Spdx` combines one `FontInspectionResult` with zero or more explicitly supplied documents. It runs offline with an explicit SPDX registry. The inspection remains available through `FontLicenseReport.Inspection`, including the original read status and diagnostics.
+
+```csharp
+using System;
+using System.IO;
+using Fonts.Metadata;
+using Spdx.Expressions;
+
+var inspection = FontMetadataReader.InspectFile("Example.woff2");
+var document = new FontLicenseDocumentInput(
+    "distribution/OFL.txt", FontLicenseDocumentKind.License, File.ReadAllBytes("OFL.txt"),
+    new FontLicenseDocumentBinding(FontLicenseScope.Container, basis: "Distribution README links this font to OFL.txt"));
+var report = FontLicenseReportAnalyzer.Analyze(inspection, SpdxLicenseRegistry.Default, [document]);
+
+foreach(var source in report.Documents) {
+    Console.WriteLine($"{source.Identity} {source.Sha256} {source.Status}");
+    foreach(var match in source.Evidence)
+        Console.WriteLine(match.Evidence.SourceText);
+}
+```
+
+- `NameSources` contains one entry per inspected face with its original face source, index and name-table status. It retains every decoded Name ID 13/14 record, including unknown URLs and duplicate localized values. Legacy hints and native SPDX declarations refer to their original record objects.
+- `XmlSource` is scoped to the WOFF or WOFF2 container. Each license ID, URL and direct localized text child has a value, a local kind and a zero-based field index into `Metadata.Fields`. A text child's index addresses the field's `Values` list. The underlying metadata retains the verified decompressed XML bytes even when the XML is invalid. ID, URL and text recognition are independent. Supported publisher IDs `org.sil.ofl.1.1` and `org.openfontlicense.1.1` yield OFL-1.1 (`FXL001`). The exact `https://openfontlicense.org` URL with or without its trailing slash yields the OFL family (`FXL004`). Text uses the existing finite-name rules and whole-value SPDX analysis (`FXL002` for explicit declarations and `FXL003` for admitted bare expressions).
+- Each document input supplies the original UTF-8 bytes, an identity such as an archive member path, a LICENSE/NOTICE role and any caller-provided bindings. Keep the input list and byte buffers stable during the call. The result retains the SHA-256 of the original bytes, including any BOM, and the entire decoded text, including its original line endings and leading U+FEFF if present. If UTF-8 decoding fails, the source keeps the hash and original bytes with `InvalidUtf8` status. Supply an unavailable input explicitly when acquisition fails.
+- A binding identifies the container, a face by original source and index, an ordinal family name, or an unknown subject. Null `Section` covers the whole document. A section is a zero-based UTF-16 start and length in the complete text, counting any BOM. Only bindings containing a fragment's complete original range are attached to it. An unbound fragment remains available with an unknown relationship. The optional binding basis records how the caller established the association. Supply a shared document once with all its bindings. Its identity and hash are shared across those bindings.
+
+Source and analysis statuses are independent. The summary's `IsSourceComplete` requires complete inspection and acquisition of all supplied documents. Each source exposes its own source and processing outcome. A partial font can still have complete analysis of the surviving evidence. An unreadable external document leaves that document's analysis incomplete. Invalid expression syntax is a processed attempt and retains native diagnostics. Parse limits, invalid binding ranges and the comparison limit can make analysis incomplete. A successfully processed NOTICE can have zero findings.
+
+Potential conflicts refer back to original evidence locations. The report compares known, non-deprecated SPDX identifiers and expressions consisting of a single license or an OR choice of individual licenses. It reports disjoint alternatives on the same subject. Container and face scope are comparable when complete inspection establishes a single container face. Family scopes compare by supplied name. Unknown scopes and separate collection faces do not produce cross-scope conflicts. Two distinct explicit SPDX lines in a document are comparable when their bindings identify the same subject. Header and full-text matches within that document remain independent findings. The report preserves an expression such as `MIT OR Apache-2.0` as one declaration. The caller determines any final license conclusion.
+
+`FontLicenseReportOptions` defaults to 16 documents, 1 MiB per document, 4 MiB of admitted bytes across documents, 64 bindings per document and 16,384 same-subject candidate pairs. Exceeding a byte limit skips that document and preserves later inputs that fit. The first input beyond the document count is omitted along with subsequent inputs. Document recognition uses the existing per-document options. Name analysis uses the existing per-face SPDX options. XML expression analysis uses the same SPDX limits once per container. The analyzer retains all available raw name and XML values when recognition reaches a limit.
+
 ## External license document analysis
 
 `Font.Metadata.Spdx` also exposes an offline document analyzer in `Fonts.Metadata`.

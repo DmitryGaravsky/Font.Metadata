@@ -318,6 +318,23 @@ try {
     if(Test-Json -Json ($invalidDocument | ConvertTo-Json -Depth 100) -SchemaFile $documentSchema -ErrorAction SilentlyContinue) {
         throw 'License document schema accepted an invalid digest.'
     }
+    $combinedJson = & $Executable @Prefix inspect valid.ttf --format json --license-evidence `
+        --license-document notice face:container:0 all NOTICE `
+        --license-document notice unknown all NOTICE `
+        --license-document license unknown all missing-license.txt 2> errors.txt
+    if($LASTEXITCODE -ne 3 -or (Get-Item errors.txt).Length -ne 0) { throw 'Combined license summary I/O exit/channel check failed.' }
+    $combinedText = $combinedJson -join "`n"
+    if(-not (Test-Json -Json $combinedText -SchemaFile $schema)) { throw 'Combined license summary violates its schema.' }
+    $summary = ($combinedText | ConvertFrom-Json -AsHashtable).results[0].licenseEvidence
+    $shared = $summary.documents[0]
+    if($summary.isSourceComplete -or $summary.isAnalysisComplete -or $summary.documents.Count -ne 2 -or
+        $summary.nameSources[0].records[0].value -cne 'MIT' -or
+        $shared.sha256 -cne $noticeHash -or $shared.text -cne $notice -or $shared.bindings.Count -ne 2 -or
+        ($shared.evidence[0].bindingIndexes -join ',') -cne '0,1' -or
+        $shared.evidence[0].fragment.expressionText -cne $expression -or
+        $summary.conflicts.Count -ne 0 -or $summary.documents[1].sourceStatus -cne 'ioError') {
+        throw 'Combined license summary lost independent sources, scopes or the declared SPDX choice.'
+    }
     Write-Host 'CLI plain/JSON, schema, license evidence, partial and I/O checks passed.'
 }
 finally {

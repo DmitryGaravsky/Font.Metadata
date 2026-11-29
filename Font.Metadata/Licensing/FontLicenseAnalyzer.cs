@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Fonts.Metadata.Internal;
 using static Fonts.Metadata.Internal.NameTableDefinitions;
 
@@ -14,11 +15,15 @@ namespace Fonts.Metadata {
         /// <returns>Independent evidence and name-table completeness, not a final license or permission decision.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="face"/> is null.</exception>
         public static FontLicenseAnalysis Analyze(FontMetadata.Face face) {
+            return Analyze(face, CancellationToken.None);
+        }
+        internal static FontLicenseAnalysis Analyze(FontMetadata.Face face, CancellationToken cancellationToken) {
             ArgumentNullException.ThrowIfNull(face);
             var hints = new List<FontLicenseHint>();
             // The reader can share decoded string objects among many records. Reuse matching work only within this call.
             var matchesByValue = new Dictionary<string, List<LicenseRules.Match>>(ReferenceEqualityComparer.Instance);
             foreach(var record in face.NameRecords) {
+                cancellationToken.ThrowIfCancellationRequested();
                 if(record.NameId != LicenseDescriptionNameId && record.NameId != LicenseUrlNameId)
                     continue;
                 if(!matchesByValue.TryGetValue(record.Value, out var matches)) {

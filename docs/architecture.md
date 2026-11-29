@@ -1,6 +1,6 @@
 # Architecture
 
-The repository contains a .NET 10 metadata library, an optional SPDX adapter, a CLI and three NUnit test projects. The library implements SFNT/TTC, WOFF, WOFF2 and EOT reading. The CLI exposes inspect, plain/JSON reports, binary stdin and optional license evidence. License evidence analysis is an independent operation on decoded records.
+The repository contains a .NET 10 metadata library, an optional SPDX adapter, a CLI and three NUnit test projects. The library implements SFNT/TTC, WOFF, WOFF2 and EOT reading. The CLI exposes inspect, plain/JSON reports, binary stdin and optional license evidence. The SPDX adapter combines face records, container XML and explicitly supplied documents after inspection.
 
 ## Domain model
 
@@ -35,7 +35,7 @@ When requested, each face exposes immutable `UnicodeCoverage` and `VariationAxes
 | --- | --- |
 | Metadata first | Extract supported metadata without rendering, shaping, installation or a complete OpenType validator. |
 | Common model | Share face/record contracts across containers; keep EOT header facts separate and format-specific parsing internal. |
-| Preserve evidence | Keep decoded values, duplicates, original indexes and provenance. Raw source-byte retention is not provided. |
+| Preserve evidence | Keep decoded values, duplicates, original indexes and provenance. Name records carry decoded values, and extended XML retains its verified decompressed bytes. |
 | Partial results | Recover only through verified ranges; report container and section completeness independently. |
 | Bounded processing | Account for work across the operation, including failed decoding and shared data. Budgets and cancellation do not establish a hard process-memory or time ceiling. |
 | Deterministic metadata | For the same package, input and options, selection and evidence ordering do not depend on process culture. This is not a promise of identical OS I/O messages or results across different package versions. |
@@ -55,7 +55,7 @@ Font.Metadata/
 ├── Directory.Packages.props        central dependency versions
 ├── global.json                     .NET SDK selection
 ├── NuGet.Config                    public dependency source
-├── Font.Metadata.Spdx/             optional NAME expression and external document analyzers
+├── Font.Metadata.Spdx/             optional SPDX and combined license evidence analyzers
 ├── Font.Metadata.Spdx.Tests/       source, limit and native outcome contracts
 ├── Font.Metadata/
 │   ├── FontMetadata.cs                  immutable metadata and nested models
@@ -109,6 +109,8 @@ Font.Metadata/
 ```
 
 Source folders group responsibilities without defining additional public namespaces. Reading owns the operations, options, limits and strict-read exceptions; Inspection owns outcomes and completeness; Diagnostics owns diagnostic evidence and classification; Licensing owns independent license indications. Matching helpers use Fonts.Metadata.Internal under Licensing/Internal. Public types remain in `Fonts.Metadata`, and parsing helpers remain internal in `Fonts.Metadata.Internal` under `Reading/Internal`. The CLI and test projects keep their existing layouts.
+
+The optional report analyzer receives the completed inspection and caller-supplied document bytes and bindings. It composes the existing name and external document analyses with recognition of container XML values. The report keeps each source once, with independent acquisition and analysis outcomes. Potential conflicts link back to the original declarations and binding indexes. The CLI acquires the explicit documents and serializes the same report. [Combined report API](api.md#combined-license-evidence)
 
 ## Dependencies
 

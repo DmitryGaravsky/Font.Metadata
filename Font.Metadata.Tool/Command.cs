@@ -11,6 +11,8 @@ namespace Fonts.Metadata.Tool {
         internal const string Usage = "Usage: font-metadata inspect <path> [<path> ...] [options]\n       font-metadata inspect - [options]\n       font-metadata inspect-license <path> [<path> ...] [--format plain|json]\n       font-metadata --help | --version";
         const string Help = "Font.Metadata.Tool\n" + Usage +
             "\nInspect options: --format plain|json (default: plain), --include-name-records, --include-unicode-coverage, --include-variation-axes, --include-table-inventory, --analyze-licenses, --analyze-spdx, --max-input-bytes <bytes>\n" +
+            "--license-evidence adds a combined report in JSON. For one font, repeat --license-document <license|notice> <scope> <all|start:length> <path>.\n" +
+            "Document scopes: unknown, container, face:<container|eotMain|eotEudc>:<index>, family:<name>. Ranges use UTF-16 offsets and lengths.\n" +
             "Use -- before literal paths beginning with '-'. Stdin '-' must be the only source.\n" +
             "Reads SFNT/TTC, WOFF, WOFF2 and EOT. No embedded search or directory traversal.\n" +
             "Design axes are shown for declared fvar tables. Use --include-variation-axes to report the status for every face.\n" +
@@ -38,7 +40,7 @@ namespace Fonts.Metadata.Tool {
                 return 130;
             }
             // Packaging faults must not be classified as source or output I/O failures.
-            var registry = options.AnalyzeSpdx || options.InspectLicense ? SpdxLicenseRegistry.Default : null;
+            var registry = options.AnalyzeSpdx || options.InspectLicense || options.LicenseEvidence ? SpdxLicenseRegistry.Default : null;
             try {
                 token.ThrowIfCancellationRequested();
                 int exitCode = await execute(options, registry);
@@ -79,6 +81,8 @@ namespace Fonts.Metadata.Tool {
                 IncludeTableInventory = options.IncludeTableInventory,
                 IncludeVariationAxes = true
             };
+            var reportOptions = new FontLicenseReportOptions();
+            var documents = await LicenseDocumentArgument.AcquireAsync(options.LicenseDocuments, reportOptions, token);
             using(ReportWriter writer = options.Json ?
                 new JsonReportWriter(output, options, token, registry) : new PlainReportWriter(output, options, token, registry)) {
                 writer.Begin();
@@ -86,6 +90,13 @@ namespace Fonts.Metadata.Tool {
                 foreach(var source in options.Sources) {
                     token.ThrowIfCancellationRequested();
                     SourceResult result = await InspectAsync(source, input, readOptions, token);
+                    if(options.LicenseEvidence && result.Inspection is { } inspection) {
+                        var evidence = FontLicenseReportAnalyzer.Analyze(inspection, registry!, documents, reportOptions, token);
+                        result = result with { LicenseEvidence = evidence };
+                        incomplete |= !evidence.IsSourceComplete || !evidence.IsAnalysisComplete;
+                        foreach(var document in evidence.Documents)
+                            ioError |= document.Status == FontLicenseDocumentSourceStatus.IoError;
+                    }
                     token.ThrowIfCancellationRequested();
                     ioError |= result.Error != null;
                     incomplete |= result.Inspection?.Status != FontReadStatus.Complete;
@@ -132,5 +143,5 @@ namespace Fonts.Metadata.Tool {
             }
         }
     }
-    internal sealed record SourceResult(InputSource Source, FontInspectionResult? Inspection, string? Error);
+    internal sealed record SourceResult(InputSource Source, FontInspectionResult? Inspection, string? Error, FontLicenseReport? LicenseEvidence = null);
 }

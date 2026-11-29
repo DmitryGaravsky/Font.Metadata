@@ -3,8 +3,9 @@
 `Font.Metadata.Spdx` is an optional .NET 10 package in namespace `Fonts.Metadata`.
 It depends on `Font.Metadata` and the exact `Spdx.Expressions` version `1.1.1`.
 The reader itself has no SPDX dependency. The CLI bundles the adapter and initializes
-the offline registry for `inspect --analyze-spdx` and `inspect-license`. For caller-supplied
+the offline registry for `inspect --analyze-spdx`, `inspect --license-evidence` and `inspect-license`. For caller-supplied
 documents, see the [external document API and recognition profile](api.md#external-license-document-analysis).
+The [combined report](api.md#combined-license-evidence) retains all three source types and explicit associations.
 
 The dependency is published as [Spdx.Expressions 1.1.1](https://www.nuget.org/packages/Spdx.Expressions/1.1.1).
 Local and CI builds restore it from nuget.org; no adjacent source checkout or supplied local

@@ -37,10 +37,7 @@ namespace Fonts.Metadata.Tool {
             FontLicenseDocumentOptions options, CancellationToken token) {
             int count;
             try {
-                // The command's buffer owns the limit and the single-byte overflow probe.
-                using(var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, Unbuffered, useAsync: true)) {
-                    count = await stream.ReadAtLeastAsync(bytes.AsMemory(), bytes.Length, throwOnEndOfStream: false, cancellationToken: token);
-                }
+                count = await ReadAsync(path, bytes, token);
             }
             catch(Exception exception)
                 when(exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
@@ -67,6 +64,12 @@ namespace Fonts.Metadata.Tool {
             var analysis = FontLicenseDocumentAnalyzer.Analyze(text, registry, options, token);
             var status = analysis.IsAnalysisComplete ? LicenseDocumentStatus.Complete : LicenseDocumentStatus.LimitExceeded;
             return new LicenseDocumentResult(path, status, sha256, bom, analysis);
+        }
+        internal static async Task<int> ReadAsync(string path, Memory<byte> bytes, CancellationToken token) {
+            // The caller's buffer owns the limit and the single-byte overflow probe.
+            using(var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, Unbuffered, useAsync: true)) {
+                return await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancellationToken: token);
+            }
         }
     }
     internal enum LicenseDocumentStatus { Complete, LimitExceeded, InvalidEncoding, IoError }

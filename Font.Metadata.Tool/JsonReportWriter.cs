@@ -31,6 +31,8 @@ namespace Fonts.Metadata.Tool {
                 writer.WriteBoolean("includeVariationAxes", true);
             if(Options.AnalyzeSpdx)
                 writer.WriteBoolean("analyzeSpdx", true);
+            if(Options.LicenseEvidence)
+                writer.WriteBoolean("licenseEvidence", true);
             writer.WriteEndObject();
             if(Options.AnalyzeSpdx)
                 WriteSpdxContext();
@@ -59,6 +61,8 @@ namespace Fonts.Metadata.Tool {
                     WriteDiagnostic(diagnostic);
             }
             writer.WriteEndArray();
+            if(result.LicenseEvidence is { } report)
+                WriteLicenseEvidence(report);
             writer.WriteEndObject();
             writer.Flush();
         }

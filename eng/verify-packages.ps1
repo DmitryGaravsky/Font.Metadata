@@ -345,6 +345,15 @@ if(fragment.Origin != FontLicenseDocumentOrigin.SpdxDeclaration ||
     fragment.SourceText != document.Substring(fragment.SourceStart, fragment.SourceLength) ||
     fragment.ExpressionStart != document.IndexOf("MIT OR", StringComparison.Ordinal))
     throw new Exception(IncorrectEvidenceMessage);
+var noticeBytes = System.Text.Encoding.UTF8.GetBytes(document);
+var inputDocument = new FontLicenseDocumentInput("fixture/NOTICE", FontLicenseDocumentKind.Notice, noticeBytes,
+    new FontLicenseDocumentBinding(FontLicenseScope.ForFace(FontFaceSource.Container, 0)));
+var summary = FontLicenseReportAnalyzer.Analyze(FontMetadataReader.Inspect(licensed), registry, [inputDocument]);
+if(!summary.IsSourceComplete || !summary.IsAnalysisComplete || summary.Conflicts.Count != 0 ||
+    summary.NameSources[0].SpdxAnalysis.Declarations[0].ExpressionText != "MIT" ||
+    summary.Documents[0].Evidence[0].BindingIndexes[0] != 0 || summary.Documents[0].Text != document ||
+    summary.Documents[0].Sha256 != Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(noticeBytes)))
+    throw new Exception("Packaged summary lost external provenance or altered the declared SPDX choice.");
 // Web-container consumers compile the additive API and exercise real packaged readers.
 const string WebContractFailureMessage = "Packaged web-font metadata contract failed.";
 var webLimits = new FontReadLimits {

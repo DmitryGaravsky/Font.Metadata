@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Font.Metadata.Tests" />
+    <InternalsVisibleTo Include="Font.Metadata.Spdx" />
     <None Include="../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
   <Import Project="../eng/PackageReadme.targets" />
