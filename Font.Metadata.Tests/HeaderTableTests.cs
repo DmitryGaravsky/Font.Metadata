@@ -79,6 +79,8 @@ namespace Fonts.Metadata.Tests {
             Assert.That((entry.Tag, entry.Length, entry.StoredLength), Is.EqualTo(("TEST", 8L, 4L)));
             Assert.That(entry.IsTransformed, Is.True);
             Assert.That(entry.TransformVersion, Is.EqualTo(1));
+            Assert.That(result.Faces.Single().DirectoryStatus, Is.EqualTo(FontSectionStatus.Complete));
+            Assert.That(FontMetadataReader.Inspect(input).Faces.Single().DirectoryStatus, Is.EqualTo(FontSectionStatus.Complete));
         }
         [TestCase(false)]
         [TestCase(true)]
@@ -94,6 +96,9 @@ namespace Fonts.Metadata.Tests {
             Assert.That(inventory.Status, Is.EqualTo(FontSectionStatus.Partial));
             Assert.That(inventory.Entries.Single().Tag, Is.EqualTo("TEST"));
             Assert.That(result.Faces[1].TableInventory!.Status, Is.EqualTo(FontSectionStatus.Complete));
+            var expected = new[] { FontSectionStatus.Partial, FontSectionStatus.Complete };
+            Assert.That(result.Faces.Select(f => f.DirectoryStatus), Is.EqualTo(expected));
+            Assert.That(FontMetadataReader.Inspect(input).Faces.Select(f => f.DirectoryStatus), Is.EqualTo(expected));
         }
         [TestCase(0u, 0)]
         [TestCase(0xffffffffu, -1)]
@@ -206,6 +211,8 @@ namespace Fonts.Metadata.Tests {
             Assert.That(face.GlyphCount, Is.EqualTo(7));
             Assert.That(face.TableInventory!.Status, Is.EqualTo(FontSectionStatus.Complete));
             Assert.That(face.TableInventory.Entries.Select(t => t.Tag), Is.EqualTo(new[] { "head", "maxp" }));
+            Assert.That(face.DirectoryStatus, Is.EqualTo(FontSectionStatus.Complete));
+            Assert.That(FontMetadataReader.Inspect(data).Faces.Single().DirectoryStatus, Is.EqualTo(FontSectionStatus.Complete));
         }
         [Test]
         public void CompletedCtfHeadersSurviveATruncatedThirdMtxStream() {
@@ -228,6 +235,9 @@ namespace Fonts.Metadata.Tests {
             Assert.That(face.TableInventory!.Status, Is.EqualTo(FontSectionStatus.Partial));
             Assert.That(face.TableInventory.Entries.Select(t => (t.Tag, t.Length)),
                 Is.EqualTo(intact.TableInventory!.Entries.Select(t => (t.Tag, t.Length))));
+            Assert.That(intact.DirectoryStatus, Is.EqualTo(FontSectionStatus.Complete));
+            Assert.That(face.DirectoryStatus, Is.EqualTo(FontSectionStatus.Partial));
+            Assert.That(FontMetadataReader.Inspect(data).Faces.Single().DirectoryStatus, Is.EqualTo(FontSectionStatus.Partial));
         }
         [Test]
         public void InventoryRequiresNoAdditionalDecodeBudget() {

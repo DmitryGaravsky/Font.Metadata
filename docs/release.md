@@ -98,10 +98,10 @@ See [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org
 ## Prepare locally
 
 ```powershell
-pwsh -File eng/prepare-release.ps1 -Tag v1.2.0
+pwsh -File eng/prepare-release.ps1 -Tag v1.3.0
 ```
 
-This performs the checks and writes `artifacts/release/1.2.0/`. The files stay local. Restore may download build dependencies from nuget.org. The command accepts the version as a tag name before a Git tag exists.
+This performs the checks and writes `artifacts/release/1.3.0/`. The files stay local. Restore may download build dependencies from nuget.org. The command accepts the version as a tag name before a Git tag exists.
 
 ## Initiate a release
 
@@ -113,8 +113,8 @@ This performs the checks and writes `artifacts/release/1.2.0/`. The files stay l
 Once the workflow finishes and NuGet indexing completes:
 
 ```shell
-dotnet add package Font.Metadata --version 1.2.0
-dotnet tool install --global Font.Metadata.Tool --version 1.2.0
+dotnet add package Font.Metadata --version 1.3.0
+dotnet tool install --global Font.Metadata.Tool --version 1.3.0
 ```
 
 ## Recover from a failed release

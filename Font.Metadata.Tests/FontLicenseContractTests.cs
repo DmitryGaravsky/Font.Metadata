@@ -24,7 +24,7 @@ namespace Fonts.Metadata.Tests {
         [TestCase(FontSectionStatus.Unsupported, false)]
         public void CompletenessDependsOnlyOnNameStatus(FontSectionStatus status, bool complete) {
             // Internal construction isolates all section states without requiring contradictory wire fixtures.
-            var face = new FontMetadata.Face(0, null, status);
+            var face = new FontMetadata.Face(0, null, FontSectionStatus.Complete, status);
             var result = FontLicenseAnalyzer.Analyze(face);
             Assert.That(result.IsSourceComplete, Is.EqualTo(complete));
             Assert.That(result.Hints, Is.Empty);
@@ -193,7 +193,7 @@ namespace Fonts.Metadata.Tests {
                 // Bypass wire string-size limits only for this analyzer-only stress scenario.
                 var record = new FontMetadata.NameRecord(0, 13, 3, 1, 0x0409, null, value);
                 var records = Array.AsReadOnly(new[] { record });
-                var face = new FontMetadata.Face(0, null, FontSectionStatus.Complete, records: records);
+                var face = new FontMetadata.Face(0, null, FontSectionStatus.Complete, FontSectionStatus.Complete, records: records);
                 var result = FontLicenseAnalyzer.Analyze(face);
                 Assert.That(result.Hints, Is.Empty);
                 Assert.That(result.IsSourceComplete, Is.True);
@@ -206,7 +206,7 @@ namespace Fonts.Metadata.Tests {
             var records = Enumerable.Range(0, count)
                 .Select(i => new FontMetadata.NameRecord(i, 13, 3, 1, 0x0409, null, value)).ToArray();
             var snapshot = Array.AsReadOnly(records);
-            var face = new FontMetadata.Face(0, null, FontSectionStatus.Complete, records: snapshot);
+            var face = new FontMetadata.Face(0, null, FontSectionStatus.Complete, FontSectionStatus.Complete, records: snapshot);
             FontLicenseAnalyzer.Analyze(face);
             long before = GC.GetAllocatedBytesForCurrentThread();
             var result = FontLicenseAnalyzer.Analyze(face);

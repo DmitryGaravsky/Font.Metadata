@@ -25,7 +25,8 @@ namespace Fonts.Metadata {
         public FontXmlMetadata? XmlMetadata { get; }
         /// <summary>Metadata of one face; table completeness is reported independently.</summary>
         public sealed class Face {
-            internal Face(int index, uint? flavor, FontSectionStatus nameStatus = FontSectionStatus.NotRead,
+            internal Face(int index, uint? flavor, FontSectionStatus directoryStatus,
+                FontSectionStatus nameStatus = FontSectionStatus.NotRead,
                 FontSectionStatus os2Status = FontSectionStatus.NotRead, IReadOnlyList<NameRecord>? records = null,
                 string? vendorId = null, ushort? permissions = null, IReadOnlyDictionary<int, string>? preferred = null,
                 FontFaceSource source = FontFaceSource.Container, FontUnicodeCoverage? coverage = null,
@@ -37,6 +38,7 @@ namespace Fonts.Metadata {
                 HeadTableStatus = headStatus;
                 MaxpTableStatus = maxpStatus;
                 TableInventory = inventory;
+                DirectoryStatus = directoryStatus;
                 UnicodeCoverage = coverage;
                 VariationAxes = axes;
                 Index = index;
@@ -67,6 +69,15 @@ namespace Fonts.Metadata {
             public int Index { get; }
             /// <summary>Container component supplying this face; EOT header facts remain separate.</summary>
             public FontFaceSource Source { get; }
+            /// <summary>Status of the face's table declarations, available even when the inventory is omitted.</summary>
+            /// <remarks>
+            /// Complete indicates that all declarations were verified. Partial indicates that some verified
+            /// declarations survive. Invalid indicates a malformed directory with no usable declarations.
+            /// NotRead indicates that processing was prevented, for example by a limit. Unsupported indicates
+            /// an unsupported directory or payload structure. Missing does not apply to a face directory.
+            /// Individual table contents can have different statuses.
+            /// </remarks>
+            public FontSectionStatus DirectoryStatus { get; }
             /// <summary>Original SFNT flavor, when the header was readable.</summary>
             public uint? SfntFlavor { get; }
             /// <summary>Verified OpenType head fields, or null when unavailable.</summary>

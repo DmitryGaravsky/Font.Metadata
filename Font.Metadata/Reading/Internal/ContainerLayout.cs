@@ -21,7 +21,7 @@ namespace Fonts.Metadata.Internal {
         internal static bool InBounds(long offset, long length, long size) {
             return offset >= 0 && length >= 0 && offset <= size && length <= size - offset;
         }
-        internal static FontSectionStatus InventoryStatus(bool complete, int count) {
+        internal static FontSectionStatus DirectoryStatus(bool complete, int count) {
             if(complete)
                 return FontSectionStatus.Complete;
             return count == 0 ? FontSectionStatus.Invalid : FontSectionStatus.Partial;

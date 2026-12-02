@@ -18,6 +18,7 @@ FontInspectionResult
 │   ├── Format                     FontFormat
 │   ├── Faces                      IReadOnlyList<FontMetadata.Face>
 │   │   ├── Source                  FontFaceSource (Container / EotMain / EotEudc)
+│   │   ├── DirectoryStatus         FontSectionStatus
 │   │   ├── NameTableStatus         FontSectionStatus
 │   │   ├── Os2TableStatus          FontSectionStatus
 │   │   ├── HeadTableStatus         FontSectionStatus
@@ -49,7 +50,7 @@ Metadata and diagnostics are immutable. Scalar ranges are readonly value types. 
 
 ## Compatibility and evolution
 
-The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2.0 compares both public libraries against their 1.0.0 packages.
+The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.3.0 compares both public libraries against their 1.0.0 packages.
 
 | Surface | Commitment for 1.x |
 | --- | --- |
@@ -279,7 +280,7 @@ A WOFF2 face limit still requires bounded traversal of the remaining descriptors
 
 ## Face and record properties
 
-`FontMetadata.Face` exposes `Index`, `Source`, nullable raw `SfntFlavor`, `NameTableStatus`, `Os2TableStatus`, `HeadTableStatus`, `MaxpTableStatus`, source `NameRecords`, `VendorId`, and nullable raw `ushort EmbeddingPermissions`. Zero flags are distinct from missing flags. Use `Head` for raw header fields, `GlyphCount` for the declared count and `TableInventory` for the optional directory. See [Headers and table inventory](#headers-and-table-inventory).
+`FontMetadata.Face` exposes `Index`, `Source`, nullable raw `SfntFlavor`, `DirectoryStatus`, `NameTableStatus`, `Os2TableStatus`, `HeadTableStatus`, `MaxpTableStatus`, source `NameRecords`, `VendorId`, and nullable raw `ushort EmbeddingPermissions`. Zero flags are distinct from missing flags. Use `Head` for raw header fields, `GlyphCount` for the declared count and `TableInventory` for the optional directory entries. See [Headers and table inventory](#headers-and-table-inventory).
 
 Preferred string properties are `FamilyName`, `SubfamilyName`, `FullName`, `PostScriptName`, `Version`, `Copyright`, `Trademark`, `Manufacturer`, `Designer`, `Description`, `VendorUrl`, `DesignerUrl`, `LicenseDescription` and `LicenseUrl`.
 
@@ -484,12 +485,24 @@ All rules require `match` and `text`. Headings support the first two rows and ca
 
 ## Headers and table inventory
 
+`Face.DirectoryStatus` reports the usable table declarations for every returned face, including placeholders. It is independent of `IncludeTableInventory` and of individual table contents. When requested, `TableInventory.Status` is the same value.
+
+| Status | Meaning for a face directory |
+| --- | --- |
+| `Complete` | All declarations are verified. |
+| `Partial` | Some unambiguous declarations survive incomplete validation. |
+| `Invalid` | A structural error leaves no usable declarations. |
+| `NotRead` | Processing was prevented, for example by a resource limit. |
+| `Unsupported` | An unsupported directory or payload structure prevents reading declarations. |
+
+`Missing` applies to individual tables and is never returned for a face directory. To work with the faces that have usable declarations, select `Complete` and `Partial` and keep their original `Index` and `Source`. The current CLI JSON projection retains its existing fields, including the status in the optional table inventory.
+
 ```csharp
 var inspection = FontMetadataReader.InspectFile(path, new FontReadOptions { IncludeTableInventory = true });
 foreach (var face in inspection.Faces) {
     if (face.Head is { } header)
         Console.WriteLine($"{header.FontRevision / 65536m} ({header.UnitsPerEm} units per em)");
-    Console.WriteLine($"{face.MaxpTableStatus} {face.GlyphCount}");
+    Console.WriteLine($"Directory {face.DirectoryStatus}, maxp {face.MaxpTableStatus} {face.GlyphCount}");
     foreach (var table in face.TableInventory!.Entries)
         Console.WriteLine($"{table.Tag} {table.Length} {table.StoredLength}");
 }

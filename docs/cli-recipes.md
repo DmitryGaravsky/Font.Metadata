@@ -20,7 +20,7 @@ Replace sample filenames with your files. Shell-neutral command blocks use ordin
 
 Use the .NET 10 SDK for `dotnet tool` installation and restore. Execution requires the .NET 10 runtime, which the SDK includes. The package supports Windows, Linux and macOS and includes the reader, SPDX adapter and offline SPDX runtime dependency.
 
-In the published-package examples, replace `<version>` with an available release version, including its prerelease suffix when applicable. For 1.2.0 distribution status, check the [tool registry](https://www.nuget.org/packages/Font.Metadata.Tool/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases). Use the source-build recipe to try a checkout.
+In the published-package examples, replace `<version>` with an available release version, including its prerelease suffix when applicable. For 1.3.0 distribution status, check the [tool registry](https://www.nuget.org/packages/Font.Metadata.Tool/) and [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases). Use the source-build recipe to try a checkout.
 
 ### Global command
 
@@ -60,13 +60,13 @@ For a private or local package feed, add `--add-source <feed>` to install/restor
 From the Font.Metadata repository root, with fresh package and tool directories and PowerShell 7:
 
 ```powershell
-pwsh -File eng/verify.ps1 -Version 1.2.0 -PackageDirectory artifacts/local-packages
-dotnet tool install Font.Metadata.Tool --tool-path artifacts/local-tool --source artifacts/local-packages --version 1.2.0
+pwsh -File eng/verify.ps1 -Version 1.3.0 -PackageDirectory artifacts/local-packages
+dotnet tool install Font.Metadata.Tool --tool-path artifacts/local-tool --source artifacts/local-packages --version 1.3.0
 ./artifacts/local-tool/font-metadata --help
 ./artifacts/local-tool/font-metadata inspect Example.woff2 --format json
 ```
 
-`1.2.0` is the default in `Directory.Build.props` for this version. If you override `Version` when packing, use the same version when installing. Use a fresh NuGet package cache when comparing builds that use the same version. The .NET 10 SDK's `--source` option selects the local feed exclusively.
+The commands set version 1.3.0 explicitly for both packing and installation. Use a fresh NuGet package cache when comparing builds that use the same version. The .NET 10 SDK's `--source` option selects the local feed exclusively.
 
 To install from a downloaded tool `.nupkg`, put it in a directory and pass that directory to `--source`. For a manifest-installed tool, use `dotnet tool run font-metadata --` in place of `font-metadata` in the recipes below. For a custom tool directory, use its absolute executable path so it resolves when a recipe changes directories.
 
@@ -76,7 +76,7 @@ See Microsoft's documentation for [tool installation](https://learn.microsoft.co
 
 ## Reproduce the Liberation Sans report
 
-Use PowerShell 7.4 or later for byte-preserving native stdout redirection and `font-metadata` 1.2.0. The example uses Liberation Sans Regular as distributed in [Apache PDFBox 3.0.3 on Maven Central](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). It extracts the published JAR member as-is and checks the SHA-256 of both the archive and the font. The CLI receives the basename so `source.path` in the [reference report](examples/cli-liberation-sans.json) is independent of the working directory. The final step normalizes line endings to match the repository copy.
+Use PowerShell 7.4 or later for byte-preserving native stdout redirection and `font-metadata` 1.3.0. The example uses Liberation Sans Regular as distributed in [Apache PDFBox 3.0.3 on Maven Central](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). It extracts the published JAR member as-is and checks the SHA-256 of both the archive and the font. The CLI receives the basename so `source.path` in the [reference report](examples/cli-liberation-sans.json) is independent of the working directory. The final step normalizes line endings to match the repository copy.
 
 ```powershell
 $work = New-Item -ItemType Directory -Force artifacts/inspect-liberation-sans

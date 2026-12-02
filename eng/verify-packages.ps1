@@ -392,6 +392,35 @@ foreach(byte[] input in new[] { woff, woff2, eot }) {
         }
     }
 }
+// A 120-byte EOT header followed by two 68-byte payloads collides with the leading SFNT signature.
+const string DirectoryContractFailureMessage = "Packaged probe or face directory contract failed.";
+const int CollisionPayloadSize = 68;
+var collisionPayload = new byte[CollisionPayloadSize];
+valid.CopyTo(collisionPayload, 0);
+byte[] collision = MakeEot(collisionPayload);
+if(collision.Length != 256 || FontMetadataReader.Probe(collision).Format != FontFormat.Sfnt)
+    throw new Exception(DirectoryContractFailureMessage);
+// The main face's only declaration points outside its payload. The EUDC directory remains readable.
+const int SfntFirstTableOffsetField = 20;
+Write32(collision, collision.Length - CollisionPayloadSize + SfntFirstTableOffsetField, uint.MaxValue);
+using(var input = new MemoryStream([0xff, .. collision])) {
+    input.Position = 1;
+    var probe = FontMetadataReader.ProbeStreamAs(input, FontFormat.Eot);
+    if(probe.Status != FontProbeStatus.Candidate || probe.Length != collision.Length || input.Position != 1)
+        throw new Exception(DirectoryContractFailureMessage);
+    var inspection = FontMetadataReader.Inspect(input, new FontReadOptions { ExpectedFormat = FontFormat.Eot });
+    if(inspection.Status != FontReadStatus.Partial || inspection.Faces is not [
+            { Index: 0, Source: FontFaceSource.EotMain, DirectoryStatus: FontSectionStatus.Invalid, TableInventory: null },
+            { Index: 1, Source: FontFaceSource.EotEudc, DirectoryStatus: FontSectionStatus.Complete, TableInventory: null }])
+        throw new Exception(DirectoryContractFailureMessage);
+}
+// The second SFNT record has a bad range, leaving the first declaration usable.
+const int SfntSecondTableOffsetField = 36;
+Write32(catalog, SfntSecondTableOffsetField, uint.MaxValue);
+var directory = FontMetadataReader.Inspect(catalog, new FontReadOptions { IncludeTableInventory = true }).Faces[0];
+if(directory.DirectoryStatus != FontSectionStatus.Partial ||
+    directory.TableInventory is not { Status: FontSectionStatus.Partial, Entries: [{ Tag: "cmap" }] })
+    throw new Exception(DirectoryContractFailureMessage);
 if(result.Diagnostics[0].TableByteOffset != 32)
     throw new Exception(WebContractFailureMessage);
 // Exact trailer validation must be invariant under the host's strict-validation switch.

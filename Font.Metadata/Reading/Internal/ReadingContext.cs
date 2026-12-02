@@ -78,8 +78,8 @@ namespace Fonts.Metadata.Internal {
             }
         }
         internal bool IncludeTableInventory { get; init; }
-        internal FontTableInventory? EmptyInventory(FontSectionStatus status = FontSectionStatus.NotRead) {
-            return IncludeTableInventory ? new FontTableInventory(status) : null;
+        internal FontTableInventory? CreateInventory(FontSectionStatus status, List<FontTableEntry>? declarations = null) {
+            return IncludeTableInventory ? new FontTableInventory(status, declarations) : null;
         }
         internal bool IncludeUnicodeCoverage { get; init; }
         internal bool IncludeVariationAxes { get; init; }
@@ -157,10 +157,10 @@ namespace Fonts.Metadata.Internal {
             Tables.Add(key, result);
             return result;
         }
-        internal FontMetadata.Face CreateFace(int index, uint? flavor, TableMetadata names, TableMetadata os2,
-            bool directoryValid = true, FontFaceSource source = FontFaceSource.Container,
+        internal FontMetadata.Face CreateFace(int index, uint? flavor, FontSectionStatus directoryStatus,
+            TableMetadata names, TableMetadata os2, bool directoryValid, FontFaceSource source = FontFaceSource.Container,
             TableMetadata? cmap = null, TableMetadata? fvar = null, TableMetadata? head = null,
-            TableMetadata? maxp = null, FontTableInventory? inventory = null) {
+            TableMetadata? maxp = null, List<FontTableEntry>? declarations = null) {
             foreach(var diagnostic in names.Diagnostics)
                 Diagnostics.Add(diagnostic.ForFace(index));
             foreach(var diagnostic in os2.Diagnostics)
@@ -176,9 +176,10 @@ namespace Fonts.Metadata.Internal {
                 (directoryValid && legacyTablesMissing && (headersMissing || headerReadable));
             AddHeaderStatus(head, index);
             AddHeaderStatus(maxp, index);
-            return new FontMetadata.Face(index, flavor, names.Status, os2.Status, names.Records,
+            return new FontMetadata.Face(index, flavor, directoryStatus, names.Status, os2.Status, names.Records,
                 os2.VendorId, os2.Permissions, names.PreferredNames, source, GetCoverage(cmap), GetAxes(fvar),
-                head?.Head, maxp?.GlyphCount, head?.Status ?? names.Status, maxp?.Status ?? os2.Status, inventory ?? EmptyInventory(names.Status));
+                head?.Head, maxp?.GlyphCount, head?.Status ?? names.Status, maxp?.Status ?? os2.Status,
+                CreateInventory(directoryStatus, declarations));
         }
         void AddHeaderStatus(TableMetadata? table, int index) {
             if(table == null)

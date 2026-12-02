@@ -223,8 +223,9 @@ namespace Fonts.Metadata.Internal {
         uint ReadCollectionFaceOffset(int index) {
             return MetadataTables.U32(data, CollectionHeaderSize + index * sizeof(uint));
         }
-        FontMetadata.Face EmptyFace(int index, uint? flavor = null, FontSectionStatus inventoryStatus = FontSectionStatus.Invalid) {
-            return new FontMetadata.Face(index, flavor, source: faceSource, coverage: context.GetCoverage(null), axes: context.GetAxes(null), inventory: context.EmptyInventory(inventoryStatus));
+        FontMetadata.Face EmptyFace(int index, uint? flavor = null, FontSectionStatus directoryStatus = FontSectionStatus.Invalid) {
+            return new FontMetadata.Face(index, flavor, directoryStatus, source: faceSource,
+                coverage: context.GetCoverage(null), axes: context.GetAxes(null), inventory: context.CreateInventory(directoryStatus));
         }
         FontMetadata.Face ReadFace(int index, long offset, long headerEnd) {
             if(offset < headerEnd || !InBounds(offset, SfntHeaderSize)) {
@@ -302,17 +303,21 @@ namespace Fonts.Metadata.Internal {
             var fvar = context.IncludeVariationAxes ? ReadTable(tables.GetValueOrDefault(ContainerLayout.FvarTag), index) : null;
             var head = ReadTable(tables.GetValueOrDefault(ContainerLayout.HeadTag), index);
             var maxp = ReadTable(tables.GetValueOrDefault(ContainerLayout.MaxpTag), index);
-            FontTableInventory? inventory = null;
-            if(context.IncludeTableInventory) {
-                var declarations = new List<FontTableEntry>();
+            bool completeDirectory = !directoryError && sourceComplete;
+            var declarations = context.IncludeTableInventory ? new List<FontTableEntry>() : null;
+            int readableCount = count;
+            if(!completeDirectory || declarations != null) {
+                readableCount = 0;
                 foreach(var entry in tables.Values) {
                     context.CheckCancellation();
-                    if(entry.Readable)
-                        declarations.Add(new FontTableEntry(ContainerLayout.TagText(entry.Tag), entry.Length, entry.Length, false, null, false));
+                    if(!entry.Readable)
+                        continue;
+                    readableCount++;
+                    declarations?.Add(new FontTableEntry(ContainerLayout.TagText(entry.Tag), entry.Length, entry.Length, false, null, false));
                 }
-                inventory = new FontTableInventory(ContainerLayout.InventoryStatus(!directoryError && sourceComplete, declarations.Count), declarations);
             }
-            return context.CreateFace(index, flavor, names, os2, !directoryError, faceSource, cmap, fvar, head, maxp, inventory);
+            var status = ContainerLayout.DirectoryStatus(completeDirectory, readableCount);
+            return context.CreateFace(index, flavor, status, names, os2, !directoryError, faceSource, cmap, fvar, head, maxp, declarations);
         }
         bool OverlapsAnotherDirectory(long start, long end) {
             foreach(var range in directories) {
