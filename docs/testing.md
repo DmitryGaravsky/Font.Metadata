@@ -97,6 +97,8 @@ Fixtures focus on observable contracts. Recovery tests assert preserved values, 
 
 The web-container review regressions cover inflated compressed-length declarations, optional-block overlap versus independent failure, final WOFF padding, RootString work accounting (including invalid UTF-16), resize cancellation, copy-chunk boundaries and preservation of unsupported payload flavors.
 
+Probe tests cover every fixed-header truncation position, rejection coordinates and precedence, span extents, candidate flags, deterministic byte mutations and managed allocations after warmup. Embedded WOFF, WOFF2 and EOT fixtures compare full inspection results on original bytes and probe-selected slices.
+
 ## Full verification
 
 ```powershell

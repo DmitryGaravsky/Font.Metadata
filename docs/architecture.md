@@ -62,12 +62,13 @@ Font.Metadata/
 │   ├── FontFormat.cs                    source container format
 │   ├── FontFaceSource.cs                container/main/EUDC provenance
 │   ├── Reading/
-│   │   ├── FontMetadataReader.cs        input ownership and Read/Inspect entry points
+│   │   ├── FontMetadataReader.cs        input ownership and Probe/Read/Inspect entry points
 │   │   ├── FontReadOptions.cs           reading configuration
 │   │   ├── FontReadLimits.cs            processing budgets
 │   │   ├── FontReadException.cs         strict-read exceptions with inspection results
 │   │   └── Internal/
 │   │       ├── ContainerParser.cs       shared format dispatch and result assembly
+│   │       ├── ContainerProbe.cs        leading span checks and inspection extent
 │   │       ├── SfntParser.cs            SFNT/TTC directory validation and face recovery
 │   │       ├── WoffParser.cs            independent raw/zlib metadata tables
 │   │       ├── ZlibTableDecoder.cs      exact single-member zlib completion
@@ -132,6 +133,8 @@ The core reader has no application-layer dependencies, package dependencies or p
 
 ## Reading flow
 
+The span-based probe shares leading signature checks with the reader. It checks container framing and, for SFNT, table ranges in one directory pass. It returns a readonly result with an inspection length and structural observations. A caller can pass that slice into the reading flow below.
+
 ```text
  File / Stream                 Array / Slice / Memory / Span
        │                                    │
@@ -179,7 +182,7 @@ Brotli output is streamed through fixed scratch space and only selected metadata
 
 ```text
 namespace Fonts.Metadata
-├── FontMetadataReader
+├── FontMetadataReader ──→ FontProbeResult ──→ FontProbeStatus / FontProbeFacts
 ├── FontLicenseAnalyzer ──→ FontLicenseAnalysis ──→ FontLicenseHint
 │                                                ├── FontLicenseIdentifierKind
 │                                                └── FontMetadata.NameRecord (original object)

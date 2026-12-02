@@ -6,6 +6,7 @@ Package: `Font.Metadata`. Namespace: `Fonts.Metadata`. Target: `net10.0`. All pu
 
 ```text
 FontMetadataReader                 static reading operations
+├── Probe                          leading candidate status, facts and inspection length
 ├── Read / ReadFile                 complete metadata or an exception
 └── Inspect / InspectFile           result with partial metadata and diagnostics
 
@@ -60,6 +61,44 @@ The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2
 An optional analysis owns its completeness, limits and diagnostics. A face-level Unicode coverage or variation-axis analysis may be incomplete while the default inspection still returns its verified names. Extended XML metadata retains its container source even when the container holds several faces. The WOFF XML section participates in overall completeness. With the optional face analyses disabled, container framing and baseline metadata still determine the inspection status and strict read outcome.
 
 The CLI publishes its own [versioned JSON contract](cli.md#json-contract-schema-version-1). The [package compatibility check](testing.md#package-compatibility) covers the two library packages.
+
+## Probing a candidate
+
+`FontMetadataReader.Probe(ReadOnlySpan<byte> data, int maxTables = 4096)` checks the start of the supplied span and returns a readonly `FontProbeResult`. With a positive limit it produces a result for any byte sequence without managed allocations. A zero or negative `maxTables` throws `ArgumentOutOfRangeException`, including for empty input. Each call checks one caller-selected origin.
+
+```csharp
+using System;
+using Fonts.Metadata;
+
+ReadOnlySpan<byte> candidate = buffer.AsSpan(offset);
+FontProbeResult probe = FontMetadataReader.Probe(candidate);
+if(probe.Status == FontProbeStatus.Candidate) {
+    FontInspectionResult inspection = FontMetadataReader.Inspect(candidate.Slice(0, probe.Length));
+    Console.WriteLine(inspection.Status);
+}
+```
+
+In the example, `buffer` is a byte array and `offset` is the candidate's starting position. `Length` only selects the inspection slice. In particular, it can include trailing resource bytes for a collection or omit final alignment padding for a standalone SFNT.
+
+| `FontProbeStatus` | `Format` | `Length` |
+| --- | --- | --- |
+| `NotRecognized` | `Unknown`, including when the signature is incomplete | 0 |
+| `Rejected` | Recognized format with a failed probe check | 0 |
+| `Candidate` | Recognized format whose probe checks passed | From 1 through `data.Length` |
+
+| Format | Checks for `Candidate` | Inspection length |
+| --- | --- | --- |
+| SFNT | Flavor `0x00010000`, `OTTO`, `true` or `typ1`. Complete 12-byte header, 1 through `maxTables` entries, complete directory and all declared table ranges inside the input. Nonempty tables start at or beyond the end of the directory. | The greatest of the directory end and every table range end, including zero-length ranges. |
+| TTC/OTC | Version 1.0 or 2.0, positive face count and an offset array that fits. The probe checks the array size in constant time. | The full supplied span. |
+| WOFF | Complete 44-byte header, a supported SFNT flavor, 1 through `maxTables` entries and a declared length from `44 + 20 × TableCount` through the input length. | Declared length. |
+| WOFF2 | Complete 48-byte header, a supported SFNT flavor or `ttcf`, 1 through `maxTables` global entries and a declared length from 48 through the input length. The compressed size is positive and fits within the declared length after the header. | Declared length. |
+| EOT | Magic `0x504C` in little-endian order at byte 34, at least 82 input bytes and version `0x00010000`, `0x00020001` or `0x00020002`. The declared container length is at least 82 and fits in the input. The positive font data size fits within the declared length after the minimum header. | Declared container length. |
+
+Leading four-byte signatures take precedence over EOT magic. EOT needs both magic bytes for recognition, and a complete probe header with an unknown EOT version is rejected. The checks use a single pass through the SFNT directory and constant work for the other formats. Use `Inspect` to read metadata, check table-to-table overlaps and web font directories, and decode payloads.
+
+`SfntFlavor` and `TableCount` report the complete fields when present in SFNT, WOFF or WOFF2, including on rejection. Unavailable fields are null and zero, respectively. `Facts` contains observations for candidates. For SFNT, `NameTable`, `HeadTable` and `OutlineTable` require nonempty entries (`glyf`, `CFF ` or `CFF2` for outlines). `EmptyTable` records a zero-length entry, and `UnorderedTags` records a directory whose tags are not strictly increasing. `NonzeroReserved` records a nonzero reserved field in WOFF or WOFF2. Each flag permits a candidate result.
+
+On rejection, `DiagnosticCode` is a [diagnostic code](diagnostics.md), `ByteOffset` is relative to the supplied span and `TableIndex` identifies the implicated zero-based SFNT record when applicable. A truncated fixed header reports the first missing byte. A truncated SFNT directory also reports the first incomplete record. Complete headers are checked before their fields. For WOFF and WOFF2, the flavor is checked before the count, then the length and any compressed size. In EOT, the version is checked before the two sizes. In SFNT, the count is checked before directory size and table ranges. Records are checked in index order with the start field before the length field. Other outcomes leave all three diagnostic properties null.
 
 ## Ordinary reading
 

@@ -22,20 +22,20 @@ namespace Fonts.Metadata.Internal {
         const int TagSize = sizeof(uint);
         const int TableAlignment = 4;
         const int SfntHeaderSize = 12;
-        const int TableCountOffset = 4;
+        internal const int TableCountOffset = 4;
         const int TableRecordSize = 16;
-        const int TableDataOffsetField = 8;
-        const int TableLengthField = 12;
-        const uint CollectionVersion1 = 0x00010000;
-        const uint CollectionVersion2 = 0x00020000;
-        const int CollectionHeaderSize = 12;
-        const int CollectionVersionOffset = 4;
-        const int CollectionFaceCountOffset = 8;
+        internal const int TableDataOffsetField = 8;
+        internal const int TableLengthField = 12;
+        internal const uint CollectionVersion1 = 0x00010000;
+        internal const uint CollectionVersion2 = 0x00020000;
+        internal const int CollectionHeaderSize = 12;
+        internal const int CollectionVersionOffset = 4;
+        internal const int CollectionFaceCountOffset = 8;
         const int CollectionDsigDescriptorSize = 12;
         // EOT is little-endian; recognition only needs the prefix through MagicNumber.
         // https://www.w3.org/submissions/EOT/#FileFormat
         const int EotRecognitionPrefixSize = 36;
-        const int EotVersionOffset = 8;
+        internal const int EotVersionOffset = 8;
         const int EotMagicOffset = 34;
         const ushort EotMagicNumber = 0x504c;
         const uint EotVersion1 = 0x00010000;
@@ -61,8 +61,15 @@ namespace Fonts.Metadata.Internal {
                 flavor == AppleTrueTypeFlavor || flavor == Type1Flavor;
         }
         internal static FontFormat Recognize(ReadOnlySpan<byte> data) {
+            var format = RecognizeLeadingSignature(data, out _);
+            if(format != FontFormat.Unknown)
+                return format;
+            return HasEotMagic(data) && IsSupportedEotVersion(data) ? FontFormat.Eot : FontFormat.Unknown;
+        }
+        internal static FontFormat RecognizeLeadingSignature(ReadOnlySpan<byte> data, out uint signature) {
+            signature = 0;
             if(data.Length >= TagSize) {
-                uint signature = MetadataTables.U32(data, 0);
+                signature = BinaryPrimitives.ReadUInt32BigEndian(data);
                 if(IsSupportedSfntFlavor(signature))
                     return FontFormat.Sfnt;
                 if(signature == CollectionSignature)
@@ -72,14 +79,15 @@ namespace Fonts.Metadata.Internal {
                 if(signature == Woff2Signature)
                     return FontFormat.Woff2;
             }
-            return HasEotHeader(data) ? FontFormat.Eot : FontFormat.Unknown;
+            return FontFormat.Unknown;
         }
-        static bool HasEotHeader(ReadOnlySpan<byte> data) {
+        internal static bool HasEotMagic(ReadOnlySpan<byte> data) {
             if(data.Length < EotRecognitionPrefixSize)
                 return false;
             ushort magic = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(EotMagicOffset, sizeof(ushort)));
-            if(magic != EotMagicNumber)
-                return false;
+            return magic == EotMagicNumber;
+        }
+        internal static bool IsSupportedEotVersion(ReadOnlySpan<byte> data) {
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(EotVersionOffset, sizeof(uint)));
             return version is EotVersion1 or EotVersion2 or EotVersion2WithRootStringChecksum;
         }

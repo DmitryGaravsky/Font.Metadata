@@ -15,6 +15,16 @@ namespace Fonts.Metadata {
     public static class FontMetadataReader {
         const int StreamBufferSize = 80 * 1024;
         const string UnreadableStreamMessage = "The stream must be readable.";
+        /// <summary>Checks the start of an input span for a font candidate without allocating for valid arguments.</summary>
+        /// <param name="data">Input beginning at the candidate's first byte.</param>
+        /// <param name="maxTables">Maximum declared table count for SFNT, WOFF and WOFF2.</param>
+        /// <returns>Leading container facts and, for a candidate, the length to pass to inspection.</returns>
+        /// <remarks>The probe performs bounded structural checks. Use inspection to read metadata and obtain full diagnostics.</remarks>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTables"/> is zero or negative.</exception>
+        public static FontProbeResult Probe(ReadOnlySpan<byte> data, int maxTables = 4096) {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxTables);
+            return ContainerProbe.Check(data, maxTables);
+        }
         /// <summary>Inspects leading metadata and preserves verified partial results. Invalid arguments throw.</summary>
         public static FontInspectionResult Inspect(byte[] data, FontReadOptions? options = null, CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(data);

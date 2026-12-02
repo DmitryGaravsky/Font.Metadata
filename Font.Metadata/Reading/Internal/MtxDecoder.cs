@@ -2,7 +2,7 @@ using System;
 using System.IO;
 
 namespace Fonts.Metadata.Internal {
-    // Adapted from the independently tested SBOM/ILScan LZCOMP implementations.
+    // Adapted from independently tested LZCOMP implementations.
     // Three streams share operation/payload work budgets; only complete stream 1 is retained.
     internal static class MtxDecoder {
         const int HeaderSize = 10, SecondOffset = 4, ThirdOffset = 7, StreamCount = 3;

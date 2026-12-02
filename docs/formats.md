@@ -2,6 +2,8 @@
 
 ## Implemented readers
 
+The 1.3.0 `Probe` API checks the fixed header at the supplied origin. For SFNT it also walks the directory and returns the extent of its declared ranges. For WOFF, WOFF2 and EOT it returns the checked container length. For TTC/OTC it checks that the face-offset array fits and returns the entire supplied span. Pass this length to `Inspect` to read the candidate. [Probe rules by format](api.md#probing-a-candidate)
+
 | Container | Recognized signature/version | Metadata extracted |
 | --- | --- | --- |
 | SFNT | 0x00010000, OTTO, true, typ1 | One face with name, OS/2, head and maxp metadata |
