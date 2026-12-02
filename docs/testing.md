@@ -97,7 +97,7 @@ Fixtures focus on observable contracts. Recovery tests assert preserved values, 
 
 The web-container review regressions cover inflated compressed-length declarations, optional-block overlap versus independent failure, final WOFF padding, RootString work accounting (including invalid UTF-16), resize cancellation, copy-chunk boundaries and preservation of unsupported payload flavors.
 
-Probe tests cover every fixed-header truncation position, rejection coordinates and precedence, span extents, candidate flags, deterministic byte mutations and managed allocations after warmup. Embedded WOFF, WOFF2 and EOT fixtures compare full inspection results on original bytes and probe-selected slices.
+Probe tests cover every fixed-header truncation position, rejection coordinates and precedence, span extents, independent header facts, deterministic byte mutations and managed allocations after warmup. Span and stream probes are compared on the same fixtures, including short reads and nonzero origins. Virtual streams check the limits on bytes read, observation of cancellation and failure, and candidate lengths around `int.MaxValue`. Embedded WOFF, WOFF2 and EOT fixtures compare full inspection results on original bytes and probe-selected slices. Explicit format tests cover the EOT and SFNT signature collision, mismatches and input limits.
 
 ## Full verification
 

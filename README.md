@@ -51,7 +51,7 @@ The command exits **1** and emits a complete JSON document with source status `p
 
 Recognition starts at the supplied byte origin. The same face metadata applies wherever a supported table can be read. See [format details and recovery boundaries](docs/formats.md).
 
-In the 1.3.0 API, `FontMetadataReader.Probe` checks a caller-selected offset without managed allocations for valid arguments. A candidate supplies the length of the span to pass to `Inspect`. [Probing a candidate](docs/api.md#probing-a-candidate)
+In the 1.3.0 API, `FontMetadataReader.Probe` checks a caller-selected span without managed allocations, and `ProbeStream` checks the current position of a seekable stream. Both return the inspection length for a candidate and preserve available header facts on rejection. To select a specific container signature, use `ProbeAs` or `ProbeStreamAs` and set `FontReadOptions.ExpectedFormat` for inspection. [Probing a candidate](docs/api.md#probing-a-candidate)
 
 ## Where each field comes from
 

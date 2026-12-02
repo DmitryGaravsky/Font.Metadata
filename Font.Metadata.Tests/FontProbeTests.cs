@@ -1,7 +1,10 @@
 using System;
 using System.Buffers.Binary;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using static Fonts.Metadata.Tests.FontFixtures;
 
@@ -292,6 +295,371 @@ namespace Fonts.Metadata.Tests {
             Assert.That(candidates, Is.EqualTo(1024));
             Assert.That(allocated, Is.Zero);
         }
+        [TestCase(TrueType)]
+        [TestCase(OpenType)]
+        [TestCase(AppleTrueType)]
+        [TestCase(Type1)]
+        public void SfntDirectoryObservationsSurviveRejection(uint flavor) {
+            const int count = 256;
+            byte[] data = new byte[SfntHeaderSize + SfntRecordSize * count];
+            U32(data, 0, flavor);
+            U16(data, SfntCountOffset, count);
+            var result = FontMetadataReader.Probe(data);
+            AssertCandidate(result, FontFormat.Sfnt, data.Length, flavor, count, FontProbeFacts.UnorderedTags | FontProbeFacts.EmptyTable);
+            AssertSfntFacts(result, false, true);
+            U16(data, 6, 4096);
+            U16(data, 8, 8);
+            AssertSfntFacts(FontMetadataReader.Probe(data), true, true);
+            AssertSfntFacts(FontMetadataReader.Probe(data.AsSpan(0, 5)), null, null);
+            AssertSfntFacts(FontMetadataReader.Probe(data.AsSpan(0, 6)), null, false);
+            result = FontMetadataReader.Probe(data.AsSpan(0, data.Length - 1));
+            AssertRejected(result, FontFormat.Sfnt, FontDiagnosticCodes.InvalidDirectory, data.Length - 1, flavor, count, count - 1);
+            AssertSfntFacts(result, true, false);
+            result = FontMetadataReader.Probe(data, maxTables: count - 1);
+            AssertRejected(result, FontFormat.Sfnt, FontDiagnosticCodes.LimitExceeded, SfntCountOffset, flavor, count);
+            AssertSfntFacts(result, true, true);
+            Record(data, count - 1, Name, (uint)data.Length, 1);
+            result = FontMetadataReader.Probe(data);
+            AssertRejected(result, FontFormat.Sfnt, FontDiagnosticCodes.InvalidDirectory, data.Length - 4, flavor, count, count - 1);
+            AssertSfntFacts(result, true, true);
+        }
+        [Test]
+        public void SfntSearchFieldsUseWideArithmeticAndCheckEveryField() {
+            byte[] data = Convert.FromHexString("000100000003002000010010");
+            AssertSfntFacts(FontMetadataReader.Probe(data), true, false);
+            foreach(int offset in new[] { 6, 8, 10 }) {
+                data[offset + 1] ^= 1;
+                AssertSfntFacts(FontMetadataReader.Probe(data), false, false);
+                data[offset + 1] ^= 1;
+            }
+            byte[] wide = Convert.FromHexString("0001000010000000000C0000");
+            AssertSfntFacts(FontMetadataReader.Probe(wide), false, false);
+            byte[] zero = Convert.FromHexString("000100000000000000000000");
+            AssertSfntFacts(FontMetadataReader.Probe(zero), false, true);
+        }
+        [TestCase(FontFormat.Woff)]
+        [TestCase(FontFormat.Woff2)]
+        public void WebFontLengthSurvivesTruncationAndUnsupportedFlavor(FontFormat format) {
+            byte[] data = Fixture(format);
+            Assert.That(FontMetadataReader.Probe(data.AsSpan(0, 11)).DeclaredContainerLength, Is.Null);
+            Assert.That(FontMetadataReader.Probe(data.AsSpan(0, 12)).DeclaredContainerLength, Is.EqualTo((uint)data.Length));
+            U32(data, WebFlavorOffset, 0);
+            var result = FontMetadataReader.Probe(data);
+            Assert.That(result.DiagnosticCode, Is.EqualTo(FontDiagnosticCodes.UnsupportedFormat));
+            Assert.That(result.DeclaredContainerLength, Is.EqualTo((uint)data.Length));
+        }
+        [Test]
+        public void EotFactsSeparateDeclaredSizesVersionAndAvailablePrefix() {
+            byte[] data = new byte[100];
+            data[EotMagicOffset] = 0x4c;
+            data[EotMagicOffset + 1] = 0x50;
+            WebFontFixtures.Little32(data, 0, 99);
+            WebFontFixtures.Little32(data, 4, 17);
+            WebFontFixtures.Little32(data, EotVersionOffset, 0x00010000);
+            var result = FontMetadataReader.Probe(data);
+            AssertCandidate(result, FontFormat.Eot, 99);
+            AssertEotFacts(result, 99, 0x00010000, true, true, 17, true);
+            WebFontFixtures.Little32(data, EotVersionOffset, 0x1234);
+            for(int length = 34; length <= 36; length++) {
+                result = FontMetadataReader.Probe(data.AsSpan(0, length));
+                if(length < 36)
+                    Assert.That(result, Is.EqualTo(default(FontProbeResult)));
+                else {
+                    AssertRejected(result, FontFormat.Eot, FontDiagnosticCodes.InvalidEotHeader, length);
+                    AssertEotFacts(result, 99, 0x1234, false, false, 17, true);
+                }
+            }
+            for(int length = 79; length <= 82; length++) {
+                result = FontMetadataReader.Probe(data.AsSpan(0, length));
+                bool complete = length == EotMinimumSize;
+                AssertRejected(result, FontFormat.Eot, complete ? FontDiagnosticCodes.UnsupportedFormat : FontDiagnosticCodes.InvalidEotHeader,
+                    complete ? EotVersionOffset : length);
+                AssertEotFacts(result, 99, 0x1234, false, complete, 17, true);
+            }
+            WebFontFixtures.Little32(data, EotVersionOffset, 0x00010000);
+            WebFontFixtures.Little32(data, 4, 18);
+            result = FontMetadataReader.Probe(data);
+            AssertRejected(result, FontFormat.Eot, FontDiagnosticCodes.InvalidEotHeader, 4);
+            AssertEotFacts(result, 99, 0x00010000, true, true, 18, false);
+            Array.Clear(data, 0, EotMagicOffset);
+            result = FontMetadataReader.Probe(data);
+            AssertRejected(result, FontFormat.Eot, FontDiagnosticCodes.UnsupportedFormat, EotVersionOffset);
+            AssertEotFacts(result, 0, 0, false, true, 0, false);
+        }
+        [TestCase(FontFormat.Sfnt, 12, 16)]
+        [TestCase(FontFormat.Collection, 12, 0)]
+        [TestCase(FontFormat.Woff, 44, 0)]
+        [TestCase(FontFormat.Woff2, 48, 0)]
+        [TestCase(FontFormat.Eot, 82, 0)]
+        public void StreamMatchesSpanAtEachTruncationAndReadsOnlyRequiredBytes(FontFormat format, int header, int directory) {
+            byte[] data = Fixture(format);
+            for(int length = 0; length <= data.Length; length++) {
+                int chunks = length % 3 + 1;
+                foreach(int origin in new[] { 0, 31 }) {
+                    using(var stream = new ProbeInput(data, length, origin, chunks)) {
+                        var span = data.AsSpan(0, length);
+                        var result = FontMetadataReader.ProbeStream(stream);
+                        Assert.That(result, Is.EqualTo(FontMetadataReader.Probe(span)), $"Automatic, length {length}");
+                        int expectedBytes = length < 4 ? length : Math.Min(header, length);
+                        if(format == FontFormat.Eot && length < 36)
+                            expectedBytes = Math.Min(4, length);
+                        if(length >= header + directory)
+                            expectedBytes += directory;
+                        Assert.That(stream.BytesRead, Is.EqualTo(expectedBytes), $"Automatic, length {length}");
+                        Assert.That(stream.Position, Is.EqualTo(origin));
+                        Assert.That(stream.CanRead, Is.True);
+                        Assert.That(FontMetadataReader.ProbeStreamAs(stream, format), Is.EqualTo(FontMetadataReader.ProbeAs(span, format)),
+                            $"Explicit, length {length}");
+                        Assert.That(stream.Position, Is.EqualTo(origin));
+                    }
+                }
+            }
+        }
+        [Test]
+        public void UnknownInputAndEmptyRangeUseOnlyRecognitionBytes() {
+            using(var unknown = new ProbeInput(new byte[36], 1000, 13, 2)) {
+                AssertUnknown(FontMetadataReader.ProbeStream(unknown));
+                Assert.That(unknown.BytesRead, Is.EqualTo(36));
+                AssertUnknown(FontMetadataReader.ProbeStreamAs(unknown, FontFormat.Woff));
+                Assert.That(unknown.BytesRead, Is.EqualTo(40));
+            }
+            using(var pastEnd = new ProbeInput([], -1, 13, 1)) {
+                AssertUnknown(FontMetadataReader.ProbeStream(pastEnd));
+                Assert.That(pastEnd.BytesRead, Is.Zero);
+                Assert.That(pastEnd.Position, Is.EqualTo(13));
+            }
+        }
+        [Test]
+        public void StreamValidatesArgumentsAndRestoresPositionOnAllFailures() {
+            Assert.Throws<ArgumentNullException>(() => FontMetadataReader.ProbeStream(null!));
+            using(var unreadable = new ProbeInput([], 0, 0, 1) { Readable = false }) {
+                Assert.Throws<ArgumentException>(() => FontMetadataReader.ProbeStream(unreadable));
+            }
+            using(var unseekable = new ProbeInput([], 0, 0, 1) { Seekable = false }) {
+                Assert.Throws<NotSupportedException>(() => FontMetadataReader.ProbeStream(unseekable));
+            }
+            using(var stream = new ProbeInput(Fixture(FontFormat.Sfnt), 1000, 17, 1))
+            using(var cancellation = new CancellationTokenSource()) {
+                Assert.Throws<ArgumentOutOfRangeException>(() => FontMetadataReader.ProbeStream(stream, 0));
+                stream.AfterRead = () => {
+                    if(stream.BytesRead == SfntHeaderSize + 1)
+                        cancellation.Cancel();
+                };
+                Assert.Throws<OperationCanceledException>(() => FontMetadataReader.ProbeStream(stream, cancellationToken: cancellation.Token));
+                Assert.That(stream.BytesRead, Is.EqualTo(SfntHeaderSize + 1));
+                Assert.That(stream.Position, Is.EqualTo(17));
+                Assert.Throws<OperationCanceledException>(() => FontMetadataReader.ProbeStream(stream, cancellationToken: cancellation.Token));
+                Assert.That(stream.BytesRead, Is.EqualTo(SfntHeaderSize + 1));
+                stream.AfterRead = null;
+                stream.StopAt = 19;
+                Assert.Throws<EndOfStreamException>(() => FontMetadataReader.ProbeStream(stream));
+                Assert.That(stream.Position, Is.EqualTo(17));
+                var failure = new IOException("Read failed.");
+                stream.AfterRead = () => throw failure;
+                Assert.That(Assert.Throws<IOException>(() => FontMetadataReader.ProbeStream(stream)), Is.SameAs(failure));
+                Assert.That(stream.Position, Is.EqualTo(17));
+                stream.AfterRead = null;
+                stream.StopAt = int.MaxValue;
+                stream.RestoreFailure = new IOException("Position restoration failed.");
+                Assert.That(Assert.Throws<IOException>(() => FontMetadataReader.ProbeStream(stream)), Is.SameAs(stream.RestoreFailure));
+                Assert.That(stream.CanRead, Is.True);
+            }
+        }
+        [TestCase(FontFormat.Sfnt, 28, 24)]
+        [TestCase(FontFormat.Collection, 12, null)]
+        [TestCase(FontFormat.Woff, 44, 8)]
+        [TestCase(FontFormat.Woff2, 48, 8)]
+        [TestCase(FontFormat.Eot, 82, 0)]
+        public void StreamChecksRepresentableLengthAtTheBoundary(FontFormat format, int readBytes, int? limitOffset) {
+            byte[] prefix = Fixture(format).AsSpan(0, readBytes).ToArray();
+            const long origin = (long)int.MaxValue + 19;
+            for(uint end = int.MaxValue; end <= (uint)int.MaxValue + 1; end++) {
+                switch(format) {
+                    case FontFormat.Sfnt:
+                        Record(prefix, 0, Name, end - 1, 1);
+                        break;
+                    case FontFormat.Woff:
+                    case FontFormat.Woff2:
+                        U32(prefix, WebLengthOffset, end);
+                        break;
+                    case FontFormat.Eot:
+                        WebFontFixtures.Little32(prefix, 0, end);
+                        break;
+                }
+                using(var stream = new ProbeInput(prefix, end, origin, 3)) {
+                    var result = FontMetadataReader.ProbeStream(stream);
+                    Assert.That(result.Format, Is.EqualTo(format));
+                    Assert.That(stream.BytesRead, Is.EqualTo(readBytes));
+                    Assert.That(stream.Position, Is.EqualTo(origin));
+                    if(end == int.MaxValue) {
+                        Assert.That(result.Status, Is.EqualTo(FontProbeStatus.Candidate));
+                        Assert.That(result.Length, Is.EqualTo(int.MaxValue));
+                    }
+                    else {
+                        Assert.That(result.Status, Is.EqualTo(FontProbeStatus.Rejected));
+                        Assert.That(result.DiagnosticCode, Is.EqualTo(FontDiagnosticCodes.LimitExceeded));
+                        Assert.That(result.Length, Is.Zero);
+                        Assert.That(result.ByteOffset, Is.EqualTo(limitOffset));
+                        Assert.That(result.TableIndex, Is.EqualTo(format == FontFormat.Sfnt ? (int?)0 : null));
+                    }
+                }
+            }
+        }
+        [Test]
+        public void SmallWebFontInHugeStreamAndLaterInvalidSfntRecord() {
+            const long available = 1L << 33;
+            byte[] woff = Fixture(FontFormat.Woff);
+            using(var stream = new ProbeInput(woff.AsSpan(0, 44).ToArray(), available, 13, 3)) {
+                Assert.That(FontMetadataReader.ProbeStream(stream), Is.EqualTo(FontMetadataReader.Probe(woff)));
+                Assert.That(stream.BytesRead, Is.EqualTo(44));
+            }
+            byte[] sfnt = new byte[SfntHeaderSize + 2 * SfntRecordSize];
+            U32(sfnt, 0, TrueType);
+            U16(sfnt, SfntCountOffset, 2);
+            Record(sfnt, 0, Name, uint.MaxValue, uint.MaxValue);
+            Record(sfnt, 1, Head, 0, 1);
+            using(var stream = new ProbeInput(sfnt, available, 0, 3)) {
+                var result = FontMetadataReader.ProbeStream(stream);
+                AssertRejected(result, FontFormat.Sfnt, FontDiagnosticCodes.InvalidDirectory, 36, TrueType, 2, 1);
+                AssertSfntFacts(result, false, true);
+                Assert.That(stream.BytesRead, Is.EqualTo(sfnt.Length));
+            }
+        }
+        [Test]
+        public void LargeDirectoryUsesBoundedChunksAndHonorsTheTableLimit() {
+            const int count = 256;
+            byte[] data = new byte[SfntHeaderSize + SfntRecordSize * count];
+            U32(data, 0, TrueType);
+            U16(data, SfntCountOffset, count);
+            using(var stream = new ProbeInput(data, data.Length, 12, 3)) {
+                Assert.That(FontMetadataReader.ProbeStream(stream, 32), Is.EqualTo(FontMetadataReader.Probe(data, 32)));
+                Assert.That(stream.BytesRead, Is.EqualTo(SfntHeaderSize));
+                Assert.That(FontMetadataReader.ProbeStream(stream), Is.EqualTo(FontMetadataReader.Probe(data)));
+                Assert.That(stream.BytesRead, Is.EqualTo(SfntHeaderSize + data.Length));
+                Assert.That(stream.LargestRequest, Is.LessThan(data.Length - SfntHeaderSize));
+            }
+        }
+        [TestCase(FontFormat.Unknown)]
+        [TestCase((FontFormat)123)]
+        public void InvalidExpectedFormatThrows(FontFormat format) {
+            Assert.Throws<ArgumentOutOfRangeException>(() => FontMetadataReader.ProbeAs([], format));
+            using(var stream = new MemoryStream()) {
+                Assert.Throws<ArgumentOutOfRangeException>(() => FontMetadataReader.ProbeStreamAs(stream, format));
+            }
+            Assert.Throws<ArgumentOutOfRangeException>(() => FontMetadataReader.Inspect(Array.Empty<byte>(),
+                new FontReadOptions { ExpectedFormat = format }));
+        }
+        [TestCase(FontFormat.Sfnt)]
+        [TestCase(FontFormat.Collection)]
+        [TestCase(FontFormat.Woff)]
+        [TestCase(FontFormat.Woff2)]
+        [TestCase(FontFormat.Eot)]
+        public void ExpectedFormatRequiresItsOwnSignature(FontFormat format) {
+            byte[] data = Fixture(format);
+            Assert.That(FontMetadataReader.ProbeAs(data, format), Is.EqualTo(FontMetadataReader.Probe(data)));
+            Assert.That(FontMetadataReader.Inspect(data, new FontReadOptions { ExpectedFormat = format }).Metadata!.Format, Is.EqualTo(format));
+            foreach(var other in Enum.GetValues<FontFormat>()) {
+                if(other == format || other == FontFormat.Unknown)
+                    continue;
+                AssertUnknown(FontMetadataReader.ProbeAs(data, other));
+                using(var stream = new MemoryStream(data)) {
+                    AssertUnknown(FontMetadataReader.ProbeStreamAs(stream, other));
+                }
+                var options = new FontReadOptions { ExpectedFormat = other };
+                Assert.That(FontMetadataReader.Inspect(data, options).Status, Is.EqualTo(FontReadStatus.NotRecognized));
+                Assert.That(Assert.Throws<FontReadException>(() => FontMetadataReader.Read(data, options))!.Result.Status,
+                    Is.EqualTo(FontReadStatus.NotRecognized));
+            }
+        }
+        [TestCase(256, FontFormat.Sfnt, FontReadStatus.Failed)]
+        [TestCase(257, FontFormat.Eot, FontReadStatus.Complete)]
+        public async Task ExpectedEotResolvesTheLeadingSignatureCollision(int length, FontFormat autoFormat, FontReadStatus autoStatus) {
+            byte[] data = CollidingEot(length);
+            var options = new FontReadOptions { ExpectedFormat = FontFormat.Eot };
+            var automatic = FontMetadataReader.Inspect(data);
+            Assert.That(automatic.Status, Is.EqualTo(autoStatus));
+            Assert.That(automatic.Metadata!.Format, Is.EqualTo(autoFormat));
+            var probe = FontMetadataReader.Probe(data);
+            if(length == 256)
+                AssertRejected(probe, FontFormat.Sfnt, FontDiagnosticCodes.LimitExceeded, SfntCountOffset, TrueType, data[4] << 8);
+            else
+                AssertCandidate(probe, FontFormat.Eot, length);
+            AssertCandidate(FontMetadataReader.ProbeAs(data, FontFormat.Eot), FontFormat.Eot, length);
+            Assert.That(FontMetadataReader.Read(data, options).Faces[0].FamilyName, Is.EqualTo("A"));
+            using(var stream = new MemoryStream(data)) {
+                AssertCandidate(FontMetadataReader.ProbeStreamAs(stream, FontFormat.Eot), FontFormat.Eot, length);
+                Assert.That(FontMetadataReader.Read(stream, options).Faces[0].FamilyName, Is.EqualTo("A"));
+                Assert.That((await FontMetadataReader.ReadAsync(stream, options)).Faces[0].FamilyName, Is.EqualTo("A"));
+            }
+            string path = Path.GetTempFileName();
+            try {
+                File.WriteAllBytes(path, data);
+                Assert.That(FontMetadataReader.ReadFile(path, options).Faces[0].FamilyName, Is.EqualTo("A"));
+                Assert.That((await FontMetadataReader.ReadFileAsync(path, options)).Faces[0].FamilyName, Is.EqualTo("A"));
+            }
+            finally { File.Delete(path); }
+        }
+        [Test]
+        public async Task ExpectedEotChecksMagicVersionTruncationAndInputLimit() {
+            byte[] data = CollidingEot(256);
+            var options = new FontReadOptions { ExpectedFormat = FontFormat.Eot };
+            WebFontFixtures.Little32(data, EotVersionOffset, 0x1234);
+            var unsupported = FontMetadataReader.Inspect(data, options);
+            Assert.That(unsupported.Status, Is.EqualTo(FontReadStatus.Unsupported));
+            Assert.That(unsupported.Metadata!.Format, Is.EqualTo(FontFormat.Eot));
+            Assert.That(unsupported.Diagnostics[0].Code, Is.EqualTo(FontDiagnosticCodes.UnsupportedFormat));
+            Assert.That(unsupported.Diagnostics[0].ByteOffset, Is.EqualTo(EotVersionOffset));
+            Assert.Throws<FontFeatureNotSupportedException>(() => FontMetadataReader.Read(data, options));
+            AssertRejected(FontMetadataReader.ProbeAs(data, FontFormat.Eot), FontFormat.Eot, FontDiagnosticCodes.UnsupportedFormat, EotVersionOffset);
+            foreach(int length in new[] { 36, 79, 80, 81 }) {
+                var truncated = FontMetadataReader.Inspect(data, 0, length, options);
+                Assert.That(truncated.Status, Is.EqualTo(FontReadStatus.Failed));
+                Assert.That(truncated.Metadata!.Format, Is.EqualTo(FontFormat.Eot));
+                Assert.That(truncated.Diagnostics[0].Code, Is.EqualTo(FontDiagnosticCodes.InvalidEotHeader));
+                Assert.That(truncated.Diagnostics[0].ByteOffset, Is.EqualTo(length));
+            }
+            var limited = new FontReadOptions { ExpectedFormat = FontFormat.Eot, Limits = new FontReadLimits { MaxInputBytes = 36 } };
+            AssertInputLimit(FontMetadataReader.Inspect(data, limited), FontFormat.Eot);
+            using(var stream = new MemoryStream(data)) {
+                AssertInputLimit(FontMetadataReader.Inspect(stream, limited), FontFormat.Eot);
+                AssertInputLimit(await FontMetadataReader.InspectAsync(stream, limited), FontFormat.Eot);
+            }
+            var tooShort = new FontReadOptions { ExpectedFormat = FontFormat.Eot, Limits = new FontReadLimits { MaxInputBytes = 35 } };
+            AssertInputLimit(FontMetadataReader.Inspect(data, tooShort), null);
+            data[EotMagicOffset] = 0;
+            AssertUnknown(FontMetadataReader.ProbeAs(data, FontFormat.Eot));
+            Assert.That(FontMetadataReader.Inspect(data, options).Status, Is.EqualTo(FontReadStatus.NotRecognized));
+            Assert.That(FontMetadataReader.Inspect(data, limited).Status, Is.EqualTo(FontReadStatus.NotRecognized));
+        }
+        static byte[] CollidingEot(int length) {
+            byte[] payload = Sfnt(("name", Convert.FromHexString("0000000100120003000104090001000200000041")));
+            byte[] container = WebFontFixtures.Eot(payload, version: 0x00010000, family: "");
+            Array.Resize(ref payload, payload.Length + length - container.Length);
+            return WebFontFixtures.Eot(payload, version: 0x00010000, family: "");
+        }
+        static void AssertInputLimit(FontInspectionResult result, FontFormat? format) {
+            Assert.That(result.Status, Is.EqualTo(FontReadStatus.Failed));
+            Assert.That(result.Metadata?.Format, Is.EqualTo(format));
+            Assert.That(result.Diagnostics[0].LimitReason, Is.EqualTo(nameof(FontReadLimits.MaxInputBytes)));
+        }
+        static void AssertSfntFacts(FontProbeResult result, bool? search, bool? fits) {
+            Assert.That(result.SfntSearchFieldsMatch, Is.EqualTo(search));
+            Assert.That(result.SfntDirectoryFits, Is.EqualTo(fits));
+            Assert.That(result.DeclaredContainerLength, Is.Null);
+            Assert.That(result.EotFacts, Is.Null);
+        }
+        static void AssertEotFacts(FontProbeResult result, uint length, uint version, bool supported, bool complete, uint payload, bool fits) {
+            Assert.That(result.DeclaredContainerLength, Is.EqualTo(length));
+            Assert.That(result.EotFacts, Is.Not.Null);
+            var facts = result.EotFacts!.Value;
+            using(Assert.EnterMultipleScope()) {
+                Assert.That(facts.Version, Is.EqualTo(version));
+                Assert.That(facts.IsVersionSupported, Is.EqualTo(supported));
+                Assert.That(facts.HasCompletePrefix, Is.EqualTo(complete));
+                Assert.That(facts.FontDataSize, Is.EqualTo(payload));
+                Assert.That(facts.DeclaredSizesFit, Is.EqualTo(fits));
+            }
+        }
         static byte[] Fixture(FontFormat format) {
             byte[] names = WebFontFixtures.NameData();
             return format switch {
@@ -332,6 +700,71 @@ namespace Fonts.Metadata.Tests {
                 Assert.That(result.DiagnosticCode, Is.EqualTo(code));
                 Assert.That(result.ByteOffset, Is.EqualTo(offset));
                 Assert.That(result.TableIndex, Is.EqualTo(tableIndex));
+            }
+        }
+        sealed class ProbeInput : Stream {
+            readonly byte[] prefix;
+            readonly long available, origin;
+            readonly int maxRead;
+            long position;
+            bool disposed;
+            internal ProbeInput(byte[] prefix, long available, long origin, int maxRead) {
+                this.prefix = prefix;
+                this.available = available;
+                this.origin = origin;
+                this.maxRead = maxRead;
+                position = origin;
+            }
+            public bool Readable { get; init; } = true;
+            public bool Seekable { get; init; } = true;
+            public override bool CanRead { get { return Readable && !disposed; } }
+            public override bool CanSeek { get { return Seekable; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { return origin + available; } }
+            public override long Position {
+                get { return position; }
+                set {
+                    if(RestoreFailure != null)
+                        throw RestoreFailure;
+                    position = value;
+                }
+            }
+            public int BytesRead { get; private set; }
+            public int LargestRequest { get; private set; }
+            public int StopAt { get; set; } = int.MaxValue;
+            public Action? AfterRead { get; set; }
+            public IOException? RestoreFailure { get; set; }
+            public override int Read(Span<byte> buffer) {
+                LargestRequest = Math.Max(LargestRequest, buffer.Length);
+                long offset = position - origin;
+                Assert.That(offset, Is.GreaterThanOrEqualTo(0));
+                Assert.That(offset + buffer.Length, Is.LessThanOrEqualTo(Math.Min(prefix.Length, available)),
+                    "Probe requested bytes outside the supplied header or directory.");
+                int count = (int)Math.Max(0, Math.Min(Math.Min(buffer.Length, maxRead), StopAt - offset));
+                prefix.AsSpan((int)offset, count).CopyTo(buffer);
+                position += count;
+                BytesRead += count;
+                AfterRead?.Invoke();
+                return count;
+            }
+            public override int Read(byte[] buffer, int offset, int count) {
+                return Read(buffer.AsSpan(offset, count));
+            }
+            public override long Seek(long offset, SeekOrigin origin) {
+                throw new NotSupportedException();
+            }
+            public override void Flush() {
+                throw new NotSupportedException();
+            }
+            public override void SetLength(long value) {
+                throw new NotSupportedException();
+            }
+            public override void Write(byte[] buffer, int offset, int count) {
+                throw new NotSupportedException();
+            }
+            protected override void Dispose(bool disposing) {
+                disposed = true;
+                base.Dispose(disposing);
             }
         }
     }

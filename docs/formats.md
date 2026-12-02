@@ -2,7 +2,9 @@
 
 ## Implemented readers
 
-The 1.3.0 `Probe` API checks the fixed header at the supplied origin. For SFNT it also walks the directory and returns the extent of its declared ranges. For WOFF, WOFF2 and EOT it returns the checked container length. For TTC/OTC it checks that the face-offset array fits and returns the entire supplied span. Pass this length to `Inspect` to read the candidate. [Probe rules by format](api.md#probing-a-candidate)
+The 1.3.0 probe APIs check the fixed header at the start of a span or the current position of a seekable stream. For SFNT they also walk the directory and return the extent of its declared ranges. For WOFF, WOFF2 and EOT they return the checked container length. For TTC/OTC they check that the face-offset array fits and return the entire available range. Pass this length to `Inspect` to read the candidate. Header observations such as the SFNT directory fit and the declared wrapped-container length remain available on rejection. [Probe rules by format](api.md#probing-a-candidate)
+
+In automatic recognition, an EOT whose 32-bit little-endian length is 256 begins with a recognized SFNT signature. A caller with independent knowledge of the format can use `ProbeAs` or `ProbeStreamAs` and set `ExpectedFormat` in the reader options to check EOT at the same origin. Explicit EOT selection still requires the EOT magic and validates the version before reading metadata. [Selecting the expected format](api.md#selecting-the-expected-format)
 
 | Container | Recognized signature/version | Metadata extracted |
 | --- | --- | --- |

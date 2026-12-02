@@ -34,7 +34,7 @@ namespace Fonts.Metadata.Internal {
         const int CollectionDsigDescriptorSize = 12;
         // EOT is little-endian; recognition only needs the prefix through MagicNumber.
         // https://www.w3.org/submissions/EOT/#FileFormat
-        const int EotRecognitionPrefixSize = 36;
+        internal const int EotRecognitionPrefixSize = 36;
         internal const int EotVersionOffset = 8;
         const int EotMagicOffset = 34;
         const ushort EotMagicNumber = 0x504c;
@@ -60,11 +60,15 @@ namespace Fonts.Metadata.Internal {
             return flavor == TrueTypeFlavor || flavor == OpenTypeCffFlavor ||
                 flavor == AppleTrueTypeFlavor || flavor == Type1Flavor;
         }
-        internal static FontFormat Recognize(ReadOnlySpan<byte> data) {
+        internal static FontFormat Recognize(ReadOnlySpan<byte> data, FontFormat? expected) {
+            if(expected == FontFormat.Eot)
+                return HasEotMagic(data) ? FontFormat.Eot : FontFormat.Unknown;
             var format = RecognizeLeadingSignature(data, out _);
+            if(expected.HasValue)
+                return format == expected.Value ? format : FontFormat.Unknown;
             if(format != FontFormat.Unknown)
                 return format;
-            return HasEotMagic(data) && IsSupportedEotVersion(data) ? FontFormat.Eot : FontFormat.Unknown;
+            return HasEotMagic(data) && IsSupportedEotVersion(ReadEotVersion(data)) ? FontFormat.Eot : FontFormat.Unknown;
         }
         internal static FontFormat RecognizeLeadingSignature(ReadOnlySpan<byte> data, out uint signature) {
             signature = 0;
@@ -87,8 +91,10 @@ namespace Fonts.Metadata.Internal {
             ushort magic = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(EotMagicOffset, sizeof(ushort)));
             return magic == EotMagicNumber;
         }
-        internal static bool IsSupportedEotVersion(ReadOnlySpan<byte> data) {
-            uint version = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(EotVersionOffset, sizeof(uint)));
+        internal static uint ReadEotVersion(ReadOnlySpan<byte> data) {
+            return BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(EotVersionOffset, sizeof(uint)));
+        }
+        internal static bool IsSupportedEotVersion(uint version) {
             return version is EotVersion1 or EotVersion2 or EotVersion2WithRootStringChecksum;
         }
         internal void Read(FontFormat format) {
@@ -105,8 +111,11 @@ namespace Fonts.Metadata.Internal {
             MergeProtection();
             return ReadFace(index, 0, 0);
         }
-        internal static FontInspectionResult InputLimit(ReadOnlySpan<byte> prefix) {
-            var format = Recognize(prefix);
+        internal static FontInspectionResult InputLimit(ReadOnlySpan<byte> prefix, FontFormat? expected) {
+            var format = Recognize(prefix, expected);
+            if(expected.HasValue && format == FontFormat.Unknown &&
+                prefix.Length >= (expected == FontFormat.Eot ? EotRecognitionPrefixSize : TagSize))
+                return ContainerParser.NotRecognized();
             var diagnostic = new FontDiagnostic(FontDiagnosticCodes.LimitExceeded,
                 FontDiagnosticSeverity.Error, FontDiagnosticCategory.LimitExceeded, Messages.InputLimit, limitReason: nameof(FontReadLimits.MaxInputBytes));
             var xml = ContainerParser.UnreadXmlMetadata(format);

@@ -68,7 +68,7 @@ Font.Metadata/
 │   │   ├── FontReadException.cs         strict-read exceptions with inspection results
 │   │   └── Internal/
 │   │       ├── ContainerParser.cs       shared format dispatch and result assembly
-│   │       ├── ContainerProbe.cs        leading span checks and inspection extent
+│   │       ├── ContainerProbe.cs        shared span and stream checks and inspection extent
 │   │       ├── SfntParser.cs            SFNT/TTC directory validation and face recovery
 │   │       ├── WoffParser.cs            independent raw/zlib metadata tables
 │   │       ├── ZlibTableDecoder.cs      exact single-member zlib completion
@@ -182,7 +182,7 @@ Brotli output is streamed through fixed scratch space and only selected metadata
 
 ```text
 namespace Fonts.Metadata
-├── FontMetadataReader ──→ FontProbeResult ──→ FontProbeStatus / FontProbeFacts
+├── FontMetadataReader ──→ FontProbeResult ──→ FontProbeStatus / FontProbeFacts / FontEotProbeFacts
 ├── FontLicenseAnalyzer ──→ FontLicenseAnalysis ──→ FontLicenseHint
 │                                                ├── FontLicenseIdentifierKind
 │                                                └── FontMetadata.NameRecord (original object)
