@@ -109,21 +109,20 @@ namespace Fonts.Metadata.Internal {
             var fvar = context.IncludeVariationAxes ? ReadMetadata(data, context, tables.GetValueOrDefault(ContainerLayout.FvarTag)) : null;
             var head = ReadMetadata(data, context, tables.GetValueOrDefault(ContainerLayout.HeadTag));
             var maxp = ReadMetadata(data, context, tables.GetValueOrDefault(ContainerLayout.MaxpTag));
-            FontTableInventory? inventory = null;
-            if(context.IncludeTableInventory) {
-                var declarations = new List<FontTableEntry>();
-                foreach(var entry in tables.Values) {
-                    context.CheckCancellation();
-                    if(entry.Readable)
-                        declarations.Add(new FontTableEntry(ContainerLayout.TagText(entry.Tag), entry.Original, entry.Length,
-                            entry.Length != entry.Original, null, false));
-                }
-                // A complete inventory accounts for every directory record, independently of
-                // container header, padding and optional-block diagnostics.
-                var status = ContainerLayout.InventoryStatus(declarations.Count == count, declarations.Count);
-                inventory = new FontTableInventory(status, declarations);
+            var declarations = context.IncludeTableInventory ? new List<FontTableEntry>() : null;
+            int readableCount = 0;
+            foreach(var entry in tables.Values) {
+                context.CheckCancellation();
+                if(!entry.Readable)
+                    continue;
+                readableCount++;
+                declarations?.Add(new FontTableEntry(ContainerLayout.TagText(entry.Tag), entry.Original, entry.Length,
+                    entry.Length != entry.Original, null, false));
             }
-            var face = context.CreateFace(0, flavor, names, os2, valid, cmap: cmap, fvar: fvar, head: head, maxp: maxp, inventory: inventory);
+            // Directory records remain readable independently of header, padding and optional-block diagnostics.
+            var status = ContainerLayout.DirectoryStatus(readableCount == count, readableCount);
+            var face = context.CreateFace(0, flavor, status, names, os2, valid, cmap: cmap, fvar: fvar,
+                head: head, maxp: maxp, declarations: declarations);
             context.Faces.Add(face);
             WoffXmlMetadataReader.Read(data, MetadataOffset, PrivateOffset, declaredTablesEnd, false, context);
         }

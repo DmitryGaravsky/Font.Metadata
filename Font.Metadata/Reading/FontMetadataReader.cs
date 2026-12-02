@@ -6,7 +6,7 @@ using System;
 using Fonts.Metadata.Internal;
 
 namespace Fonts.Metadata {
-    /// <summary>Reads SFNT and TTC metadata from the beginning of a supplied input. Does not search for embedded fonts.</summary>
+    /// <summary>Probes and reads SFNT, TTC, WOFF, WOFF2 and EOT metadata at a caller-selected input origin.</summary>
     /// <remarks>
     /// Results own their data. Do not mutate input memory during a call. Options and limits are immutable.
     /// Cancellation and I/O exceptions propagate; they are never classified as malformed fonts.
@@ -15,6 +15,74 @@ namespace Fonts.Metadata {
     public static class FontMetadataReader {
         const int StreamBufferSize = 80 * 1024;
         const string UnreadableStreamMessage = "The stream must be readable.";
+        const string UnseekableProbeStreamMessage = "Probing requires a seekable stream.";
+        /// <summary>Checks the start of an input span for a font candidate without allocating for valid arguments.</summary>
+        /// <param name="data">Input beginning at the candidate's first byte.</param>
+        /// <param name="maxTables">Maximum declared table count for SFNT, WOFF and WOFF2.</param>
+        /// <returns>Leading container facts and, for a candidate, the length to pass to inspection.</returns>
+        /// <remarks>The probe performs bounded structural checks. Use inspection to read metadata and obtain full diagnostics.</remarks>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTables"/> is zero or negative.</exception>
+        public static FontProbeResult Probe(ReadOnlySpan<byte> data, int maxTables = 4096) {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxTables);
+            return ContainerProbe.Check(data, maxTables);
+        }
+        /// <summary>Probes a span using the signature and structural checks for the expected container.</summary>
+        /// <param name="data">Input beginning at the candidate's first byte.</param>
+        /// <param name="expectedFormat">A supported container format whose signature must match.</param>
+        /// <param name="maxTables">Maximum declared table count for SFNT, WOFF and WOFF2.</param>
+        /// <returns>Leading container facts, or a not-recognized result if the expected signature is absent.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="expectedFormat"/> is unsupported or <paramref name="maxTables"/> is nonpositive.</exception>
+        public static FontProbeResult ProbeAs(ReadOnlySpan<byte> data, FontFormat expectedFormat, int maxTables = 4096) {
+            ValidateExpectedFormat(expectedFormat, nameof(expectedFormat));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxTables);
+            return ContainerProbe.CheckAs(data, maxTables, expectedFormat);
+        }
+        /// <summary>Probes from the current position of a readable, seekable stream.</summary>
+        /// <param name="stream">Caller-owned stream whose reported length bounds the probe.</param>
+        /// <param name="maxTables">Maximum declared table count for SFNT, WOFF and WOFF2.</param>
+        /// <param name="cancellationToken">Observed before input and between synchronous reads.</param>
+        /// <returns>Leading container facts and, for a candidate, the length to pass to inspection.</returns>
+        /// <remarks>The probe reads only the necessary header and any SFNT directory records. It restores the original position and leaves the stream open.</remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="stream"/> is unreadable.</exception>
+        /// <exception cref="NotSupportedException"><paramref name="stream"/> is not seekable.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTables"/> is nonpositive.</exception>
+        /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+        /// <exception cref="EndOfStreamException">A read reached EOF before the reported length.</exception>
+        /// <exception cref="IOException">Stream input or position restoration failed.</exception>
+        public static FontProbeResult ProbeStream(Stream stream, int maxTables = 4096, CancellationToken cancellationToken = default) {
+            return ProbeStreamCore(stream, FontFormat.Unknown, maxTables, cancellationToken);
+        }
+        /// <summary>Probes a readable, seekable stream using the signature and structural checks for the expected container.</summary>
+        /// <param name="stream">Caller-owned stream positioned at the candidate's first byte.</param>
+        /// <param name="expectedFormat">A supported container format whose signature must match.</param>
+        /// <param name="maxTables">Maximum declared table count for SFNT, WOFF and WOFF2.</param>
+        /// <param name="cancellationToken">Observed before input and between synchronous reads.</param>
+        /// <returns>Leading container facts, or a not-recognized result if the expected signature is absent.</returns>
+        /// <remarks>Input, position restoration and ownership follow <see cref="ProbeStream"/>.</remarks>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="expectedFormat"/> is unsupported or <paramref name="maxTables"/> is nonpositive.</exception>
+        public static FontProbeResult ProbeStreamAs(Stream stream, FontFormat expectedFormat, int maxTables = 4096,
+            CancellationToken cancellationToken = default) {
+            ValidateExpectedFormat(expectedFormat, nameof(expectedFormat));
+            return ProbeStreamCore(stream, expectedFormat, maxTables, cancellationToken);
+        }
+        static FontProbeResult ProbeStreamCore(Stream stream, FontFormat expected, int maxTables, CancellationToken token) {
+            ArgumentNullException.ThrowIfNull(stream);
+            if(!stream.CanRead)
+                throw new ArgumentException(UnreadableStreamMessage, nameof(stream));
+            if(!stream.CanSeek)
+                throw new NotSupportedException(UnseekableProbeStreamMessage);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxTables);
+            token.ThrowIfCancellationRequested();
+            long position = stream.Position;
+            try {
+                long available = Math.Max(0, stream.Length - position);
+                return ContainerProbe.CheckStream(stream, available, maxTables, expected, token);
+            }
+            finally {
+                stream.Position = position;
+            }
+        }
         /// <summary>Inspects leading metadata and preserves verified partial results. Invalid arguments throw.</summary>
         public static FontInspectionResult Inspect(byte[] data, FontReadOptions? options = null, CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(data);
@@ -35,7 +103,7 @@ namespace Fonts.Metadata {
             FontReadLimits limits = options.Validate();
             cancellationToken.ThrowIfCancellationRequested();
             if(data.Length > limits.MaxInputBytes)
-                return SfntParser.InputLimit(data.Slice(0, limits.MaxInputBytes));
+                return SfntParser.InputLimit(data.Slice(0, limits.MaxInputBytes), options.ExpectedFormat);
             return ContainerParser.Parse(data, options, cancellationToken);
         }
         /// <summary>Inspects from the current stream position; never closes the stream and restores seekable positions in finally.</summary>
@@ -166,6 +234,10 @@ namespace Fonts.Metadata {
         public static bool IsFormatSupported(FontFormat format) {
             return format is FontFormat.Sfnt or FontFormat.Collection or FontFormat.Woff or FontFormat.Woff2 or FontFormat.Eot;
         }
+        internal static void ValidateExpectedFormat(FontFormat format, string parameterName) {
+            if(!IsFormatSupported(format))
+                throw new ArgumentOutOfRangeException(parameterName, format, null);
+        }
         /// <summary>Recognizes common font filename extensions, without validating content.</summary>
         public static bool HasFontExtension(string path) {
             ArgumentNullException.ThrowIfNull(path);
@@ -190,7 +262,7 @@ namespace Fonts.Metadata {
         static FontInspectionResult InspectBufferedContent(MemoryStream content, FontReadOptions options, CancellationToken token, bool oversized = false) {
             var bytes = content.GetBuffer().AsSpan(0, (int)content.Length);
             if(oversized)
-                return SfntParser.InputLimit(bytes);
+                return SfntParser.InputLimit(bytes, options.ExpectedFormat);
             return ContainerParser.Parse(bytes, options, token);
         }
         static FontMetadata RequireComplete(FontInspectionResult result) {

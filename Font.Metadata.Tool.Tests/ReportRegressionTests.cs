@@ -43,6 +43,8 @@ namespace Fonts.Metadata.Tool.Tests {
             Assert.That(faces[0].GetProperty("nameTableStatus").GetString(), Is.EqualTo("notRead"));
             Assert.That(faces[1].GetProperty("index").GetInt32(), Is.EqualTo(1));
             Assert.That(faces[1].GetProperty("familyName").GetString(), Is.EqualTo("Second"));
+            Assert.That(faces[0].TryGetProperty("directoryStatus", out _), Is.False);
+            Assert.That(faces[1].TryGetProperty("directoryStatus", out _), Is.False);
         }
         [TestCase(false)]
         [TestCase(true)]

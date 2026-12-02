@@ -8,18 +8,18 @@
 [![Font.Metadata.Spdx on NuGet](https://img.shields.io/nuget/v/Font.Metadata.Spdx?label=Font.Metadata.Spdx)](https://www.nuget.org/packages/Font.Metadata.Spdx/)
 [![Font.Metadata.Tool on NuGet](https://img.shields.io/nuget/v/Font.Metadata.Tool?label=Font.Metadata.Tool)](https://www.nuget.org/packages/Font.Metadata.Tool/)
 
-Font.Metadata 1.2.0 reads font metadata and collects license evidence for catalogs, attribution reviews and software inventories. The .NET 10 library and CLI work offline after installation and inspect font bytes directly, without installing the font or loading a rendering engine.
+Font.Metadata 1.3.0 reads font metadata and collects license evidence for catalogs, attribution reviews and software inventories. The .NET 10 library and CLI work offline after installation and inspect font bytes directly, without installing the font or loading a rendering engine.
 
 ## Try it in a few minutes
 
-Use the .NET 10 SDK and a NuGet source that carries version 1.2.0. For a checkout, use the [source-build recipe](docs/cli-recipes.md#build-and-install-from-source).
+Use the .NET 10 SDK and a NuGet source that carries version 1.3.0. For a checkout, use the [source-build recipe](docs/cli-recipes.md#build-and-install-from-source).
 
 ```sh
-dotnet tool install --global Font.Metadata.Tool --version 1.2.0
+dotnet tool install --global Font.Metadata.Tool --version 1.3.0
 font-metadata inspect LiberationSans-Regular.ttf --format json --include-name-records --include-table-inventory --include-variation-axes --include-unicode-coverage --license-evidence
 ```
 
-The [full 1.2.0 Inspect JSON](docs/examples/cli-liberation-sans.json) is from the Liberation Sans Regular face distributed in [Apache PDFBox 3.0.3](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). The font SHA-256 is `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`. The [reproduction recipe](docs/cli-recipes.md#reproduce-the-liberation-sans-report) pins the archive, extracts the exact member and checks both hashes.
+The [full 1.3.0 Inspect JSON](docs/examples/cli-liberation-sans.json) is from the Liberation Sans Regular face distributed in [Apache PDFBox 3.0.3](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). The font SHA-256 is `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`. The [reproduction recipe](docs/cli-recipes.md#reproduce-the-liberation-sans-report) pins the archive, extracts the exact member and checks both hashes.
 
 The report has status `complete`, one face, font version 2.1.5, 2,620 declared glyphs and 2,048 design units per em. It includes a 19-entry directory, Unicode coverage from a format 4 subtable and a `missing` variation-axis section. Embedded Name ID 13 records support `OFL-1.1` hints, with the original record indexes in the report.
 
@@ -51,6 +51,8 @@ The command exits **1** and emits a complete JSON document with source status `p
 
 Recognition starts at the supplied byte origin. The same face metadata applies wherever a supported table can be read. See [format details and recovery boundaries](docs/formats.md).
 
+In the 1.3.0 API, `FontMetadataReader.Probe` checks a caller-selected span without managed allocations, and `ProbeStream` checks the current position of a seekable stream. Both return the inspection length for a candidate and preserve available header facts on rejection. To select a specific container signature, use `ProbeAs` or `ProbeStreamAs` and set `FontReadOptions.ExpectedFormat` for inspection. [Probing a candidate](docs/api.md#probing-a-candidate)
+
 ## Where each field comes from
 
 | Table or source | Reported fields |
@@ -61,7 +63,7 @@ Recognition starts at the supplied byte origin. The same face metadata applies w
 | `maxp` | Declared glyph count from version 0.5 or 1.0. |
 | `fvar` | Design-axis tag, index, minimum, default, maximum, flags and name ID. The CLI reads declared axes by default. Use `--include-variation-axes` for a section on every reported face. |
 | `cmap` | Inclusive Unicode scalar ranges mapped to nonzero glyph IDs, from one supported format 12 or 4 subtable. Use `--include-unicode-coverage`. |
-| Table directory | Per-face tags, lengths and container-specific compression or transform details in directory order. Use `--include-table-inventory`. |
+| Table directory | The library reports `Face.DirectoryStatus` for every returned face. The optional inventory adds tags, lengths and compression or transform details in directory order. Use `--include-table-inventory` in the CLI. |
 | WOFF/WOFF2 extended XML | Unique ID, vendor, credits, description, license, copyright, trademark and licensee. Verified decompressed bytes are included as Base64 in JSON. |
 | EOT header | Container version, flags, family/style/full name, text version, embedding flags and EUDC descriptors independently of face metadata. |
 
@@ -99,13 +101,13 @@ Applications locate and extract embedded fonts, choose and associate external do
 
 ## Packages and requirements
 
-| Package | 1.2.0 contents and dependencies |
+| Package | 1.3.0 contents and dependencies |
 | --- | --- |
 | [Font.Metadata](https://www.nuget.org/packages/Font.Metadata/) | Reader, metadata and diagnostics, and name-based license hints in `Fonts.Metadata`. No NuGet runtime dependencies. |
-| [Font.Metadata.Spdx](https://www.nuget.org/packages/Font.Metadata.Spdx/) | SPDX, external-document and combined evidence APIs. Declares `Font.Metadata` version `1.2.0` (NuGet minimum, inclusive) and exactly `Spdx.Expressions` `[1.1.1]`. |
-| [Font.Metadata.Tool](https://www.nuget.org/packages/Font.Metadata.Tool/) | `font-metadata` tool with no separate NuGet dependencies. Bundles the 1.2.0 reader and adapter, `Spdx.Expressions` 1.1.1 and its notices. Accepts file paths and binary stdin, with plain or JSON reports. |
+| [Font.Metadata.Spdx](https://www.nuget.org/packages/Font.Metadata.Spdx/) | SPDX, external-document and combined evidence APIs. Declares `Font.Metadata` version `1.3.0` (NuGet minimum, inclusive) and exactly `Spdx.Expressions` `[1.1.1]`. |
+| [Font.Metadata.Tool](https://www.nuget.org/packages/Font.Metadata.Tool/) | `font-metadata` tool with no separate NuGet dependencies. Bundles the 1.3.0 reader and adapter, `Spdx.Expressions` 1.1.1 and its notices. Accepts file paths and binary stdin, with plain or JSON reports. |
 
-All three packages target `net10.0`. Use a stable .NET 10 SDK to build or install the tool. The tool and the [portable CLI](docs/release.md#release-flow) run with the .NET 10 runtime on Windows, Linux and macOS. Add the reader with `dotnet add package Font.Metadata --version 1.2.0` in a .NET 10 project. [CLI recipes](docs/cli-recipes.md) · [Library usage](docs/api.md)
+All three packages target `net10.0`. Use a stable .NET 10 SDK to build or install the tool. The tool and the [portable CLI](docs/release.md#release-flow) run with the .NET 10 runtime on Windows, Linux and macOS. Add the reader with `dotnet add package Font.Metadata --version 1.3.0` in a .NET 10 project. [CLI recipes](docs/cli-recipes.md) · [Library usage](docs/api.md)
 
 See [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases), the package registries above and [CI runs](https://github.com/DmitryGaravsky/Font.Metadata/actions/workflows/ci.yml) for live distribution and verification status.
 
@@ -113,6 +115,6 @@ See [GitHub Releases](https://github.com/DmitryGaravsky/Font.Metadata/releases),
 
 The 1.x library compatibility contract starts at 1.0.0 for supported .NET 10 callers. CLI consumers should check `schemaVersion: 1`, use stable fields and diagnostic codes, and tolerate additional optional fields. [API compatibility](docs/api.md#compatibility-and-evolution) · [CLI reference](docs/cli.md) · [Inspect JSON Schema](docs/cli.schema.json)
 
-Run `pwsh -File eng/verify.ps1` for the full local pipeline. It builds, runs tests and checks package consumers and the portable CLI. See [testing and dated validation results](docs/testing.md), [architecture](docs/architecture.md), [CI](docs/ci.md), [release preparation](docs/release.md) and [contributing](CONTRIBUTING.md).
+Run `pwsh -File eng/verify.ps1 -Version 1.3.0` for the full local pipeline. It builds, runs tests and checks package consumers and the portable CLI. See [testing and dated validation results](docs/testing.md), [architecture](docs/architecture.md), [CI](docs/ci.md), [release preparation](docs/release.md) and [contributing](CONTRIBUTING.md).
 
 Font.Metadata is a personal project by [Dmitry Garavsky](https://github.com/DmitryGaravsky). All three packages use the [MIT License](LICENSE).

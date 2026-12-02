@@ -2,6 +2,12 @@
 
 ## Implemented readers
 
+The 1.3.0 probe APIs check the fixed header at the start of a span or the current position of a seekable stream. For SFNT they also walk the directory and return the extent of its declared ranges. For WOFF, WOFF2 and EOT they return the checked container length. For TTC/OTC they check that the face-offset array fits and return the entire available range. Pass this length to `Inspect` to read the candidate. Header observations such as the SFNT directory fit and the declared wrapped-container length remain available on rejection. [Probe rules by format](api.md#probing-a-candidate)
+
+For a standalone SFNT, the inspection slice ends at the greater of the directory end and the last declared table range end. Final four-byte alignment padding can fall outside the slice. For TTC/OTC the returned range can include bytes after the collection.
+
+In automatic recognition, an EOT whose 32-bit little-endian length is 256 begins with a recognized SFNT signature. A caller with independent knowledge of the format can use `ProbeAs` or `ProbeStreamAs` and set `ExpectedFormat` in the reader options to check EOT at the same origin. Explicit EOT selection still requires the EOT magic and validates the version before reading metadata. [Selecting the expected format](api.md#selecting-the-expected-format)
+
 | Container | Recognized signature/version | Metadata extracted |
 | --- | --- | --- |
 | SFNT | 0x00010000, OTTO, true, typ1 | One face with name, OS/2, head and maxp metadata |
@@ -10,7 +16,7 @@
 | WOFF2 | wOF2 | Single fonts and collections with shared tables in a streamed Brotli payload, including name, OS/2, head and maxp, plus one extended XML source per container when present |
 | EOT | Versions 0x00010000, 0x00020001, 0x00020002 at byte 8; magic 0x504C at byte 34, little-endian | Separate header; main/EUDC SFNT/CTF, raw/XOR/MTX with LZCOMP and optional RLE |
 
-All five readers expose an optional per-face table inventory in directory order and support the optional cmap and fvar reads. Collections report the declarations referenced by each face. See the [field map](../README.md#where-each-field-comes-from) for the reported values.
+All five readers report `DirectoryStatus` on every returned face. The optional table inventory provides the same status and the usable declarations in directory order. Collections report the declarations referenced by each face. A bounded placeholder keeps the original index and source, with an `Invalid`, `NotRead` or `Unsupported` directory. [Directory status and inventory](api.md#headers-and-table-inventory) · [Field map](../README.md#where-each-field-comes-from)
 
 Recognition only identifies a candidate container; a recognizable truncated header may fail parsing. Inputs without a recognized leading signature return `NotRecognized`. File extensions do not select a parser.
 
@@ -24,11 +30,13 @@ WOFF checks the directory, stored/original lengths, block ranges, alignment, pad
 
 WOFF2 reads its global dictionary and collection descriptors with separate entry/reference budgets. UIntBase128 is canonical and overflow-checked; all permitted 255UInt16 representations are accepted. Nonzero reserved fields produce a warning, while totalSfntSize is advisory and never controls allocation. Known glyf/loca/hmtx transformations are accounted for in stored lengths and checked for directory dependencies; outlines are not reconstructed. Unknown transformations produce UnsupportedFeature diagnostics.
 
+For WOFF2, the directory status describes each face's references to the global table directory. Unresolved references and ambiguous tags leave gaps. An unsupported transform can still have a verified declaration, and a damaged Brotli stream can leave the directory `Complete` while the table data sections are incomplete.
+
 The entire Brotli stream is decoded and checked for exact input/output completion, even when name/OS2 are absent. Only selected metadata tables are retained. Completely received tables may survive a later stream failure as Partial; an unfinished table buffer is never parsed. Proven absence remains Missing. Errors in independent optional blocks leave fully validated metadata tables Complete while making the overall result Partial. A bounded optional block overlapping Brotli limits recovery to the unambiguous prefix. A broken bounded collection face does not remove independent siblings.
 
 EOT header strings are strict UTF-16LE and remain separate from embedded names and fsType. Verified empty strings and numeric zeros remain distinct from unavailable fields. Root-string checksum and signature framing are checked; neither constitutes authentication. Valid header facts survive payload failures, and independently bounded main data can survive malformed variable header fields.
 
-EOT main and EUDC have fixed indexes 0 and 1 and their own flags. XOR is removed before MTX decoding. All three MTX streams are validated; if the first CTF stream is complete but a later stream fails, its metadata can survive only as Partial. An incomplete first stream or RLE result is not parsed. Nested collections/containers and unknown payload flags or MTX versions are unsupported. CTF metadata uses the SFNT reader, which already permits an empty unrelated loca table.
+EOT main and EUDC have fixed indexes 0 and 1 and their own flags. XOR is removed before MTX decoding. All three MTX streams are validated. If the first CTF stream is complete but a later stream fails, usable declarations survive with a `Partial` directory status, consistent with the CTF recovery boundary. An incomplete first stream or RLE result is not parsed. Nested collections/containers and unknown payload flags or MTX versions are unsupported. CTF metadata uses the SFNT reader, which already permits an empty unrelated loca table.
 
 Private block contents, EOT root restrictions, signatures and outline reconstruction are outside the metadata API.
 

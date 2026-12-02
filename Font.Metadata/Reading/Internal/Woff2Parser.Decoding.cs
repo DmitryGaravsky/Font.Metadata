@@ -94,27 +94,27 @@ namespace Fonts.Metadata.Internal {
                 var fvar = context.IncludeVariationAxes ? GetMetadata(face, ContainerLayout.FvarTag, entries, source, complete, stopped, context) : null;
                 var head = GetMetadata(face, ContainerLayout.HeadTag, entries, source, complete, stopped, context);
                 var maxp = GetMetadata(face, ContainerLayout.MaxpTag, entries, source, complete, stopped, context);
-                FontTableInventory? inventory = null;
-                if(context.IncludeTableInventory) {
-                    var declarations = new List<FontTableEntry>();
-                    foreach(int reference in face.Tables.Values) {
-                        context.CheckCancellation();
-                        if(reference < 0)
-                            continue;
-                        var t = entries[reference];
-                        // WOFF2 section 4.1: glyf/loca version 3 is the null transform.
-                        bool transformed = t.Tag == ContainerLayout.GlyfTag || t.Tag == ContainerLayout.LocaTag
-                            ? t.Transform != 3 : t.Transform != 0;
-                        declarations.Add(new FontTableEntry(ContainerLayout.TagText(t.Tag), t.Original, t.Stored, false, t.Transform, transformed));
-                    }
-                    // An unresolved reference or an ambiguous tag leaves a gap in the inventory.
-                    // Unsupported transforms still have a readable declaration.
-                    bool completeDirectory = face.AbsenceKnown && declarations.Count == face.Tables.Count;
-                    var status = face.Failure ?? ContainerLayout.InventoryStatus(completeDirectory, declarations.Count);
-                    inventory = new FontTableInventory(status, declarations);
+                var declarations = context.IncludeTableInventory ? new List<FontTableEntry>() : null;
+                int readableCount = 0;
+                foreach(int reference in face.Tables.Values) {
+                    context.CheckCancellation();
+                    if(reference < 0)
+                        continue;
+                    readableCount++;
+                    if(declarations == null)
+                        continue;
+                    var t = entries[reference];
+                    // WOFF2 section 4.1: glyf/loca version 3 is the null transform.
+                    bool transformed = t.Tag == ContainerLayout.GlyfTag || t.Tag == ContainerLayout.LocaTag
+                        ? t.Transform != 3 : t.Transform != 0;
+                    declarations.Add(new FontTableEntry(ContainerLayout.TagText(t.Tag), t.Original, t.Stored, false, t.Transform, transformed));
                 }
-                var result = context.CreateFace(face.Index, face.Flavor, names, os2, face.Valid, cmap: cmap, fvar: fvar,
-                    head: head, maxp: maxp, inventory: inventory);
+                // Unresolved references and ambiguous tags leave gaps. An unsupported transform or
+                // incomplete Brotli stream can still have a readable declaration.
+                bool completeDirectory = face.AbsenceKnown && readableCount == face.Tables.Count;
+                var status = face.Failure ?? ContainerLayout.DirectoryStatus(completeDirectory, readableCount);
+                var result = context.CreateFace(face.Index, face.Flavor, status, names, os2, face.Valid, cmap: cmap, fvar: fvar,
+                    head: head, maxp: maxp, declarations: declarations);
                 context.Faces.Add(result);
             }
         }

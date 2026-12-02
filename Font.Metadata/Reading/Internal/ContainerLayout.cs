@@ -21,7 +21,7 @@ namespace Fonts.Metadata.Internal {
         internal static bool InBounds(long offset, long length, long size) {
             return offset >= 0 && length >= 0 && offset <= size && length <= size - offset;
         }
-        internal static FontSectionStatus InventoryStatus(bool complete, int count) {
+        internal static FontSectionStatus DirectoryStatus(bool complete, int count) {
             if(complete)
                 return FontSectionStatus.Complete;
             return count == 0 ? FontSectionStatus.Invalid : FontSectionStatus.Partial;
@@ -64,6 +64,7 @@ namespace Fonts.Metadata.Internal {
         internal const string Reserved = "The WOFF2 reserved field is nonzero; metadata remains readable.";
         internal const string Flags = "The payload processing flags are unsupported.";
         internal const string EotHeader = "An EOT header field, string, checksum or separator is invalid.";
+        internal const string EotVersion = "The EOT header version is not supported.";
         internal const string CollectionVersion = "The WOFF2 collection version is unsupported.";
         internal const string MtxVersion = "The MTX payload version is unsupported.";
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 using System.Threading;
 
 namespace Fonts.Metadata.Internal {
@@ -10,11 +11,9 @@ namespace Fonts.Metadata.Internal {
                 IncludeVariationAxes = options.IncludeVariationAxes
             };
             token.ThrowIfCancellationRequested();
-            var format = SfntParser.Recognize(data);
-            if(format == FontFormat.Unknown) {
-                var emptyDiagnostics = context.Diagnostics.Freeze();
-                return new FontInspectionResult(FontReadStatus.NotRecognized, null, emptyDiagnostics);
-            }
+            var format = SfntParser.Recognize(data, options.ExpectedFormat);
+            if(format == FontFormat.Unknown)
+                return NotRecognized();
             switch(format) {
                 case FontFormat.Sfnt:
                 case FontFormat.Collection:
@@ -28,7 +27,10 @@ namespace Fonts.Metadata.Internal {
                     Woff2Parser.Read(data, context);
                     break;
                 case FontFormat.Eot:
-                    EotParser.Read(data, context);
+                    if(options.ExpectedFormat == FontFormat.Eot)
+                        ReadExpectedEot(data, context);
+                    else
+                        EotParser.Read(data, context);
                     break;
             }
             token.ThrowIfCancellationRequested();
@@ -40,6 +42,23 @@ namespace Fonts.Metadata.Internal {
             var metadata = new FontMetadata(format, faceSnapshot, context.Eot, eotStatus, xml);
             var diagnostics = context.Diagnostics.Freeze();
             return new FontInspectionResult(status, metadata, diagnostics);
+        }
+        internal static FontInspectionResult NotRecognized() {
+            return new FontInspectionResult(FontReadStatus.NotRecognized, null, ReadOnlyCollection<FontDiagnostic>.Empty);
+        }
+        static void ReadExpectedEot(ReadOnlySpan<byte> data, ReadingContext context) {
+            if(data.Length < ContainerProbe.EotMinimumHeaderSize) {
+                context.EotStatus = FontSectionStatus.Invalid;
+                context.Error(FontDiagnosticCodes.InvalidEotHeader, ContainerMessages.EotHeader, data.Length);
+                return;
+            }
+            if(!SfntParser.IsSupportedEotVersion(SfntParser.ReadEotVersion(data))) {
+                context.EotStatus = FontSectionStatus.Unsupported;
+                context.Error(FontDiagnosticCodes.UnsupportedFormat, ContainerMessages.EotVersion, SfntParser.EotVersionOffset,
+                    category: FontDiagnosticCategory.UnsupportedFeature);
+                return;
+            }
+            EotParser.Read(data, context);
         }
         internal static FontXmlMetadata? UnreadXmlMetadata(FontFormat format) {
             return format is FontFormat.Woff or FontFormat.Woff2 ? new FontXmlMetadata(FontSectionStatus.NotRead) : null;

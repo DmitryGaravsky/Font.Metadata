@@ -6,6 +6,8 @@ Package: `Font.Metadata`. Namespace: `Fonts.Metadata`. Target: `net10.0`. All pu
 
 ```text
 FontMetadataReader                 static reading operations
+├── Probe, ProbeAs                 candidate status, facts and inspection length from a span
+├── ProbeStream, ProbeStreamAs     the same checks from a seekable stream
 ├── Read / ReadFile                 complete metadata or an exception
 └── Inspect / InspectFile           result with partial metadata and diagnostics
 
@@ -16,6 +18,7 @@ FontInspectionResult
 │   ├── Format                     FontFormat
 │   ├── Faces                      IReadOnlyList<FontMetadata.Face>
 │   │   ├── Source                  FontFaceSource (Container / EotMain / EotEudc)
+│   │   ├── DirectoryStatus         FontSectionStatus
 │   │   ├── NameTableStatus         FontSectionStatus
 │   │   ├── Os2TableStatus          FontSectionStatus
 │   │   ├── HeadTableStatus         FontSectionStatus
@@ -47,7 +50,7 @@ Metadata and diagnostics are immutable. Scalar ranges are readonly value types. 
 
 ## Compatibility and evolution
 
-The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2.0 compares both public libraries against their 1.0.0 packages.
+The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.3.0 compares both public libraries against their 1.0.0 packages.
 
 | Surface | Commitment for 1.x |
 | --- | --- |
@@ -60,6 +63,73 @@ The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.2
 An optional analysis owns its completeness, limits and diagnostics. A face-level Unicode coverage or variation-axis analysis may be incomplete while the default inspection still returns its verified names. Extended XML metadata retains its container source even when the container holds several faces. The WOFF XML section participates in overall completeness. With the optional face analyses disabled, container framing and baseline metadata still determine the inspection status and strict read outcome.
 
 The CLI publishes its own [versioned JSON contract](cli.md#json-contract-schema-version-1). The [package compatibility check](testing.md#package-compatibility) covers the two library packages.
+
+## Probing a candidate
+
+`FontMetadataReader.Probe(ReadOnlySpan<byte> data, int maxTables = 4096)` checks the start of the supplied span and returns a readonly `FontProbeResult`. With a positive limit the warmed span path produces a result for any byte sequence without managed allocations. A zero or negative `maxTables` throws `ArgumentOutOfRangeException`, including for empty input. Each call checks one caller-selected origin.
+
+```csharp
+using System;
+using Fonts.Metadata;
+
+ReadOnlySpan<byte> candidate = buffer.AsSpan(offset);
+FontProbeResult probe = FontMetadataReader.Probe(candidate);
+if(probe.Status == FontProbeStatus.Candidate) {
+    FontInspectionResult inspection = FontMetadataReader.Inspect(candidate.Slice(0, probe.Length));
+    Console.WriteLine(inspection.Status);
+}
+```
+
+In the example, `buffer` is a byte array and `offset` is the candidate's starting position. `Length` only selects the inspection slice. In particular, it can include trailing resource bytes for a collection or omit final alignment padding for a standalone SFNT.
+
+`ProbeStream(Stream stream, int maxTables = 4096, CancellationToken cancellationToken = default)` uses the range from the current `Position` to `Length`. A position at or beyond the end gives an empty range. The stream must be readable and seekable. Null, unreadable and non-seekable streams throw `ArgumentNullException`, `ArgumentException` and `NotSupportedException`, respectively. The call restores the original position and leaves the stream open. I/O, cancellation and position restoration errors propagate. A read that ends inside the requested range despite the reported length throws `EndOfStreamException`. Cancellation is checked between synchronous reads. A blocked read follows the stream's own behavior.
+
+The stream probe reads the signature, then the selected fixed header and, for SFNT, directory records in bounded chunks. It checks all declared ranges against the available length without reading table bodies, TTC offsets or compressed payloads. A structurally valid stream candidate whose inspection length exceeds `int.MaxValue` is rejected with `FM_LIMIT_EXCEEDED` and `Length = 0`. A small container can still be a candidate in a larger stream.
+
+| `FontProbeStatus` | `Format` | `Length` |
+| --- | --- | --- |
+| `NotRecognized` | `Unknown`, including when the signature is incomplete | 0 |
+| `Rejected` | Recognized format with a failed probe check | 0 |
+| `Candidate` | Recognized format whose probe checks passed | Positive, within the available range and representable as an `int` |
+
+| Format | Checks for `Candidate` | Inspection length |
+| --- | --- | --- |
+| SFNT | Flavor `0x00010000`, `OTTO`, `true` or `typ1`. Complete 12-byte header, 1 through `maxTables` entries, complete directory and all declared table ranges inside the input. Nonempty tables start at or beyond the end of the directory. | The greatest of the directory end and every table range end, including zero-length ranges. |
+| TTC/OTC | Version 1.0 or 2.0, positive face count and an offset array that fits. The probe checks the array size in constant time. | The full available input range. |
+| WOFF | Complete 44-byte header, a supported SFNT flavor, 1 through `maxTables` entries and a declared length from `44 + 20 × TableCount` through the input length. | Declared length. |
+| WOFF2 | Complete 48-byte header, a supported SFNT flavor or `ttcf`, 1 through `maxTables` global entries and a declared length from 48 through the input length. The compressed size is positive and fits within the declared length after the header. | Declared length. |
+| EOT | Magic `0x504C` in little-endian order at byte 34, at least 82 input bytes and version `0x00010000`, `0x00020001` or `0x00020002`. The declared container length is at least 82 and fits in the input. The positive font data size fits within the declared length after the minimum header. | Declared container length. |
+
+Leading four-byte signatures take precedence over EOT magic. EOT needs both magic bytes for recognition, and a complete probe header with an unknown EOT version is rejected. The checks use a single pass through the SFNT directory and constant work for the other formats. Use `Inspect` to read metadata, check table-to-table overlaps and web font directories, and decode payloads.
+
+`SfntFlavor` and `TableCount` report the complete fields when present in SFNT, WOFF or WOFF2, including on rejection. Unavailable fields are null and zero, respectively. `Facts` contains observations for candidates. For SFNT, `NameTable`, `HeadTable` and `OutlineTable` require nonempty entries (`glyf`, `CFF ` or `CFF2` for outlines). `EmptyTable` records a zero-length entry, and `UnorderedTags` records a directory whose tags are not strictly increasing. `NonzeroReserved` records a nonzero reserved field in WOFF or WOFF2. Each flag permits a candidate result.
+
+`SfntSearchFieldsMatch` compares the three on-disk search fields with the values derived from the declared standalone SFNT table count. It is null until the full header is available and false when the count is zero or an expected value exceeds the on-disk field width. `SfntDirectoryFits` reports whether the header and declared records fit in the available range, even if a record is invalid or the count exceeds the probe limit. It is null until the count is available. Both observations are independent of candidate status and are null for other formats.
+
+`DeclaredContainerLength` is the unsigned length field for WOFF, WOFF2 or recognized EOT once available. It survives rejection. Once EOT magic matches, `EotFacts` contains `Version`, `IsVersionSupported`, `HasCompletePrefix`, `FontDataSize` and `DeclaredSizesFit`. The two declared sizes fit when the total length accommodates the 82-byte prefix plus a positive payload size. This calculation uses the declared fields alone. The prefix flag records actual availability through Padding1.
+
+On rejection, `DiagnosticCode` is a [diagnostic code](diagnostics.md), `ByteOffset` is relative to the span start or original stream position, and `TableIndex` identifies the implicated zero-based SFNT record when applicable. A truncated fixed header reports the first missing byte. A truncated SFNT directory also reports the first incomplete record. Complete headers are checked before their fields. For WOFF and WOFF2, the flavor is checked before the count, then the length and any compressed size. In EOT, the version is checked before the two sizes. In SFNT, the count is checked before directory size and table ranges. Records are checked in index order with the start field before the length field. An oversized stream slice reports the length field for WOFF, WOFF2 and EOT, the first SFNT record field that made the extent unrepresentable, or a null offset for TTC/OTC. Other outcomes leave all three diagnostic properties null.
+
+### Selecting the expected format
+
+Use `ProbeAs(ReadOnlySpan<byte> data, FontFormat expectedFormat, int maxTables = 4096)` or `ProbeStreamAs(Stream stream, FontFormat expectedFormat, int maxTables = 4096, CancellationToken cancellationToken = default)` to check a particular container's signature and apply its probe rules. Use the same `FontReadOptions.ExpectedFormat` with `Inspect` or `Read` and their file and stream variants. A signature mismatch gives `NotRecognized` from probes and inspection, and `FontReadException` from strict reads. Null in the options selects automatic recognition. `FontFormat.Unknown` and undefined enum values throw `ArgumentOutOfRangeException` when supplied explicitly.
+
+This is useful when the caller has independently identified an EOT container. An EOT length of 256 begins with the TrueType SFNT signature. Explicit EOT selection checks magic at byte 34 and can recover the EOT interpretation at that same origin.
+
+```csharp
+using System;
+using Fonts.Metadata;
+
+ReadOnlySpan<byte> candidate = buffer.AsSpan(offset);
+FontProbeResult probe = FontMetadataReader.ProbeAs(candidate, FontFormat.Eot);
+if(probe.Status == FontProbeStatus.Candidate) {
+    var options = new FontReadOptions { ExpectedFormat = FontFormat.Eot };
+    FontInspectionResult inspection = FontMetadataReader.Inspect(candidate.Slice(0, probe.Length), options);
+    Console.WriteLine(inspection.Status);
+}
+```
+
+In explicit EOT inspection, matched magic with fewer than 82 available bytes yields `FM_INVALID_EOT_HEADER`. A complete prefix with an unsupported version yields `Unsupported` and `FM_UNSUPPORTED_FORMAT`, with EOT identified. For oversized inputs, inspection checks the expected signature within the input budget and reports a mismatch if the available prefix establishes one. Otherwise, it reports the input limit and retains the format if the signature was confirmed.
 
 ## Ordinary reading
 
@@ -210,7 +280,7 @@ A WOFF2 face limit still requires bounded traversal of the remaining descriptors
 
 ## Face and record properties
 
-`FontMetadata.Face` exposes `Index`, `Source`, nullable raw `SfntFlavor`, `NameTableStatus`, `Os2TableStatus`, `HeadTableStatus`, `MaxpTableStatus`, source `NameRecords`, `VendorId`, and nullable raw `ushort EmbeddingPermissions`. Zero flags are distinct from missing flags. Use `Head` for raw header fields, `GlyphCount` for the declared count and `TableInventory` for the optional directory. See [Headers and table inventory](#headers-and-table-inventory).
+`FontMetadata.Face` exposes `Index`, `Source`, nullable raw `SfntFlavor`, `DirectoryStatus`, `NameTableStatus`, `Os2TableStatus`, `HeadTableStatus`, `MaxpTableStatus`, source `NameRecords`, `VendorId`, and nullable raw `ushort EmbeddingPermissions`. Zero flags are distinct from missing flags. Use `Head` for raw header fields, `GlyphCount` for the declared count and `TableInventory` for the optional directory entries. See [Headers and table inventory](#headers-and-table-inventory).
 
 Preferred string properties are `FamilyName`, `SubfamilyName`, `FullName`, `PostScriptName`, `Version`, `Copyright`, `Trademark`, `Manufacturer`, `Designer`, `Description`, `VendorUrl`, `DesignerUrl`, `LicenseDescription` and `LicenseUrl`.
 
@@ -415,12 +485,24 @@ All rules require `match` and `text`. Headings support the first two rows and ca
 
 ## Headers and table inventory
 
+`Face.DirectoryStatus` reports the usable table declarations for every returned face, including placeholders. It is independent of `IncludeTableInventory` and of individual table contents. When requested, `TableInventory.Status` is the same value.
+
+| Status | Meaning for a face directory |
+| --- | --- |
+| `Complete` | All declarations are verified. |
+| `Partial` | Some unambiguous declarations survive incomplete validation. |
+| `Invalid` | A structural error leaves no usable declarations. |
+| `NotRead` | Processing was prevented, for example by a resource limit. |
+| `Unsupported` | An unsupported directory or payload structure prevents reading declarations. |
+
+`Missing` applies to individual tables and is never returned for a face directory. To work with the faces that have usable declarations, select `Complete` and `Partial` and keep their original `Index` and `Source`. The current CLI JSON projection retains its existing fields, including the status in the optional table inventory.
+
 ```csharp
 var inspection = FontMetadataReader.InspectFile(path, new FontReadOptions { IncludeTableInventory = true });
 foreach (var face in inspection.Faces) {
     if (face.Head is { } header)
         Console.WriteLine($"{header.FontRevision / 65536m} ({header.UnitsPerEm} units per em)");
-    Console.WriteLine($"{face.MaxpTableStatus} {face.GlyphCount}");
+    Console.WriteLine($"Directory {face.DirectoryStatus}, maxp {face.MaxpTableStatus} {face.GlyphCount}");
     foreach (var table in face.TableInventory!.Entries)
         Console.WriteLine($"{table.Tag} {table.Length} {table.StoredLength}");
 }

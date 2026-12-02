@@ -22,20 +22,20 @@ namespace Fonts.Metadata.Internal {
         const int TagSize = sizeof(uint);
         const int TableAlignment = 4;
         const int SfntHeaderSize = 12;
-        const int TableCountOffset = 4;
+        internal const int TableCountOffset = 4;
         const int TableRecordSize = 16;
-        const int TableDataOffsetField = 8;
-        const int TableLengthField = 12;
-        const uint CollectionVersion1 = 0x00010000;
-        const uint CollectionVersion2 = 0x00020000;
-        const int CollectionHeaderSize = 12;
-        const int CollectionVersionOffset = 4;
-        const int CollectionFaceCountOffset = 8;
+        internal const int TableDataOffsetField = 8;
+        internal const int TableLengthField = 12;
+        internal const uint CollectionVersion1 = 0x00010000;
+        internal const uint CollectionVersion2 = 0x00020000;
+        internal const int CollectionHeaderSize = 12;
+        internal const int CollectionVersionOffset = 4;
+        internal const int CollectionFaceCountOffset = 8;
         const int CollectionDsigDescriptorSize = 12;
         // EOT is little-endian; recognition only needs the prefix through MagicNumber.
         // https://www.w3.org/submissions/EOT/#FileFormat
-        const int EotRecognitionPrefixSize = 36;
-        const int EotVersionOffset = 8;
+        internal const int EotRecognitionPrefixSize = 36;
+        internal const int EotVersionOffset = 8;
         const int EotMagicOffset = 34;
         const ushort EotMagicNumber = 0x504c;
         const uint EotVersion1 = 0x00010000;
@@ -60,9 +60,20 @@ namespace Fonts.Metadata.Internal {
             return flavor == TrueTypeFlavor || flavor == OpenTypeCffFlavor ||
                 flavor == AppleTrueTypeFlavor || flavor == Type1Flavor;
         }
-        internal static FontFormat Recognize(ReadOnlySpan<byte> data) {
+        internal static FontFormat Recognize(ReadOnlySpan<byte> data, FontFormat? expected) {
+            if(expected == FontFormat.Eot)
+                return HasEotMagic(data) ? FontFormat.Eot : FontFormat.Unknown;
+            var format = RecognizeLeadingSignature(data, out _);
+            if(expected.HasValue)
+                return format == expected.Value ? format : FontFormat.Unknown;
+            if(format != FontFormat.Unknown)
+                return format;
+            return HasEotMagic(data) && IsSupportedEotVersion(ReadEotVersion(data)) ? FontFormat.Eot : FontFormat.Unknown;
+        }
+        internal static FontFormat RecognizeLeadingSignature(ReadOnlySpan<byte> data, out uint signature) {
+            signature = 0;
             if(data.Length >= TagSize) {
-                uint signature = MetadataTables.U32(data, 0);
+                signature = BinaryPrimitives.ReadUInt32BigEndian(data);
                 if(IsSupportedSfntFlavor(signature))
                     return FontFormat.Sfnt;
                 if(signature == CollectionSignature)
@@ -72,15 +83,18 @@ namespace Fonts.Metadata.Internal {
                 if(signature == Woff2Signature)
                     return FontFormat.Woff2;
             }
-            return HasEotHeader(data) ? FontFormat.Eot : FontFormat.Unknown;
+            return FontFormat.Unknown;
         }
-        static bool HasEotHeader(ReadOnlySpan<byte> data) {
+        internal static bool HasEotMagic(ReadOnlySpan<byte> data) {
             if(data.Length < EotRecognitionPrefixSize)
                 return false;
             ushort magic = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(EotMagicOffset, sizeof(ushort)));
-            if(magic != EotMagicNumber)
-                return false;
-            uint version = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(EotVersionOffset, sizeof(uint)));
+            return magic == EotMagicNumber;
+        }
+        internal static uint ReadEotVersion(ReadOnlySpan<byte> data) {
+            return BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(EotVersionOffset, sizeof(uint)));
+        }
+        internal static bool IsSupportedEotVersion(uint version) {
             return version is EotVersion1 or EotVersion2 or EotVersion2WithRootStringChecksum;
         }
         internal void Read(FontFormat format) {
@@ -97,8 +111,11 @@ namespace Fonts.Metadata.Internal {
             MergeProtection();
             return ReadFace(index, 0, 0);
         }
-        internal static FontInspectionResult InputLimit(ReadOnlySpan<byte> prefix) {
-            var format = Recognize(prefix);
+        internal static FontInspectionResult InputLimit(ReadOnlySpan<byte> prefix, FontFormat? expected) {
+            var format = Recognize(prefix, expected);
+            if(expected.HasValue && format == FontFormat.Unknown &&
+                prefix.Length >= (expected == FontFormat.Eot ? EotRecognitionPrefixSize : TagSize))
+                return ContainerParser.NotRecognized();
             var diagnostic = new FontDiagnostic(FontDiagnosticCodes.LimitExceeded,
                 FontDiagnosticSeverity.Error, FontDiagnosticCategory.LimitExceeded, Messages.InputLimit, limitReason: nameof(FontReadLimits.MaxInputBytes));
             var xml = ContainerParser.UnreadXmlMetadata(format);
@@ -206,8 +223,9 @@ namespace Fonts.Metadata.Internal {
         uint ReadCollectionFaceOffset(int index) {
             return MetadataTables.U32(data, CollectionHeaderSize + index * sizeof(uint));
         }
-        FontMetadata.Face EmptyFace(int index, uint? flavor = null, FontSectionStatus inventoryStatus = FontSectionStatus.Invalid) {
-            return new FontMetadata.Face(index, flavor, source: faceSource, coverage: context.GetCoverage(null), axes: context.GetAxes(null), inventory: context.EmptyInventory(inventoryStatus));
+        FontMetadata.Face EmptyFace(int index, uint? flavor = null, FontSectionStatus directoryStatus = FontSectionStatus.Invalid) {
+            return new FontMetadata.Face(index, flavor, directoryStatus, source: faceSource,
+                coverage: context.GetCoverage(null), axes: context.GetAxes(null), inventory: context.CreateInventory(directoryStatus));
         }
         FontMetadata.Face ReadFace(int index, long offset, long headerEnd) {
             if(offset < headerEnd || !InBounds(offset, SfntHeaderSize)) {
@@ -285,17 +303,21 @@ namespace Fonts.Metadata.Internal {
             var fvar = context.IncludeVariationAxes ? ReadTable(tables.GetValueOrDefault(ContainerLayout.FvarTag), index) : null;
             var head = ReadTable(tables.GetValueOrDefault(ContainerLayout.HeadTag), index);
             var maxp = ReadTable(tables.GetValueOrDefault(ContainerLayout.MaxpTag), index);
-            FontTableInventory? inventory = null;
-            if(context.IncludeTableInventory) {
-                var declarations = new List<FontTableEntry>();
+            bool completeDirectory = !directoryError && sourceComplete;
+            var declarations = context.IncludeTableInventory ? new List<FontTableEntry>() : null;
+            int readableCount = count;
+            if(!completeDirectory || declarations != null) {
+                readableCount = 0;
                 foreach(var entry in tables.Values) {
                     context.CheckCancellation();
-                    if(entry.Readable)
-                        declarations.Add(new FontTableEntry(ContainerLayout.TagText(entry.Tag), entry.Length, entry.Length, false, null, false));
+                    if(!entry.Readable)
+                        continue;
+                    readableCount++;
+                    declarations?.Add(new FontTableEntry(ContainerLayout.TagText(entry.Tag), entry.Length, entry.Length, false, null, false));
                 }
-                inventory = new FontTableInventory(ContainerLayout.InventoryStatus(!directoryError && sourceComplete, declarations.Count), declarations);
             }
-            return context.CreateFace(index, flavor, names, os2, !directoryError, faceSource, cmap, fvar, head, maxp, inventory);
+            var status = ContainerLayout.DirectoryStatus(completeDirectory, readableCount);
+            return context.CreateFace(index, flavor, status, names, os2, !directoryError, faceSource, cmap, fvar, head, maxp, declarations);
         }
         bool OverlapsAnotherDirectory(long start, long end) {
             foreach(var range in directories) {
