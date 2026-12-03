@@ -4,7 +4,9 @@ This is the single source of rules for coding agents working in this repository.
 
 ## Scope and current implementation
 
-The library implements SFNT/TTC, WOFF, WOFF2 and EOT metadata reading with partial results, per-table statuses and diagnostics. The repository also contains CLI file/stdin inspection with plain/JSON reports and optional license evidence, tests, packaging checks and CI. Separate license analysis of decoded name records is implemented. WOFF2 collections and EOT main/EUDC payloads use shared budgets and preserve independent metadata. Embedded search remains deferred.
+The reader inspects SFNT/TTC, WOFF, WOFF2 and EOT with partial results, directory and table statuses, and diagnostics. Probe and ProbeStream check a caller-selected origin. ProbeAs, ProbeStreamAs and ExpectedFormat allow explicit format selection. A candidate still needs inspection. Embedded search remains deferred.
+
+The reader supports extended WOFF/WOFF2 XML metadata and optional table inventory, Unicode coverage and variation axes. WOFF2 collections and EOT main/EUDC payloads share budgets and preserve independent metadata. Name-record license analysis is separate from reading. The optional SPDX adapter analyzes expressions and external documents and combines evidence with source attribution and potential conflicts. The CLI reports inspection and license evidence in plain text or JSON.
 
 Work directly in this repository for its authorized tasks. Changes to external consumers require an explicit request. Preserve unrelated concurrent changes.
 
@@ -20,8 +22,12 @@ Keep research, hypothesis checks, experiments, ideas, reports, feature proposals
 | --- | --- |
 | Current functionality and setup | [README](README.md) |
 | Components, dependencies and types | [Architecture](docs/architecture.md) |
+| Format support and recovery | [Formats](docs/formats.md) |
+| Diagnostic codes and source coordinates | [Diagnostics](docs/diagnostics.md) |
+| Untrusted input and resource limits | [Security](docs/security.md) |
 | Public type surface | [API](docs/api.md) |
 | License evidence and recognition boundaries | [Licensing](docs/licensing.md) |
+| SPDX adapter and dependency | [SPDX](docs/spdx.md) |
 | CLI behavior | [CLI](docs/cli.md) |
 | Verification and fixtures | [Testing](docs/testing.md) |
 | Hosted builds | [CI](docs/ci.md) |
@@ -90,7 +96,7 @@ These invariants apply to implemented and future readers:
 - For API and packaging changes, test actual nupkg consumers and installed tools, not only ProjectReference builds.
 - Keep all repository documentation in English. Product docs describe current functionality; contributor docs describe development rules and checks.
 - Use UTF text diagrams, never Mermaid. Update diagrams when type ownership, dependencies or execution flow changes.
-- Verify relative links and examples. Report exactly what ran; local success does not imply a GitHub-hosted run passed.
+- Run [eng/verify-docs.ps1](eng/verify-docs.ps1) for local Markdown links and follow the [documentation review](CONTRIBUTING.md#formatting-and-documentation) for examples and claims. Report exactly what ran. Local success does not imply a GitHub-hosted run passed.
 - Inspect the complete change and report the outcome, verification and remaining limitations. Do not stage or commit automatically.
 - At the end of a major implementation phase, review the PR description against the final scope, behavior and validation results. If it is outdated, propose a revised description for the user to apply.
 
