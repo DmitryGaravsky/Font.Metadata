@@ -562,6 +562,7 @@ sealed class ChunkedInput : System.IO.MemoryStream {
 '@)
     Invoke-DotNet @('restore', $project, '--configfile', $config)
     Invoke-DotNet @('build', $project, '-c', 'Release', '--no-restore')
+    & (Join-Path $PSScriptRoot 'verify-examples.ps1') -RunDirectory $run -Version $Version
     foreach($strictValidation in @('false', 'true')) {
         Invoke-DotNet @('run', '--project', $project, '-c', 'Release', '--no-build', '--no-restore', '--', $Version, $strictValidation)
     }
@@ -661,7 +662,7 @@ sealed class ChunkedInput : System.IO.MemoryStream {
     $actual = & dotnet $entryPoint --version
     if($LASTEXITCODE -ne 0 -or ($actual.Trim() -split '\+')[0] -cne $Version) { throw 'Portable CLI version mismatch.' }
     & (Join-Path $PSScriptRoot 'test-cli-verification.ps1') -Executable 'dotnet' -Prefix @($entryPoint) -WorkDirectory (Join-Path $run 'portable-cli')
-    Write-Host 'PackageReference consumer, installed dotnet tool and portable checks passed.'
+    Write-Host 'PackageReference consumer, documentation examples, installed dotnet tool and portable checks passed.'
     Write-Host "Verified packages: $feed"
 } finally {
     $env:NUGET_PACKAGES = $originalPackages

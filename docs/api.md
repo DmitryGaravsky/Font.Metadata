@@ -70,8 +70,11 @@ The CLI publishes its own [versioned JSON contract](cli.md#json-contract-schema-
 
 ```csharp
 using System;
+using System.IO;
 using Fonts.Metadata;
 
+byte[] buffer = File.ReadAllBytes("example.ttf");
+int offset = 0;
 ReadOnlySpan<byte> candidate = buffer.AsSpan(offset);
 FontProbeResult probe = FontMetadataReader.Probe(candidate);
 if(probe.Status == FontProbeStatus.Candidate) {
@@ -80,7 +83,7 @@ if(probe.Status == FontProbeStatus.Candidate) {
 }
 ```
 
-In the example, `buffer` is a byte array and `offset` is the candidate's starting position. `Length` only selects the inspection slice. In particular, it can include trailing resource bytes for a collection or omit final alignment padding for a standalone SFNT.
+The examples load small, known files to illustrate probing a byte array. For an existing buffer, set `offset` to the candidate's starting position. For large or untrusted files, use a seekable stream or enforce an input limit before loading bytes. `Length` only selects the inspection slice. In particular, it can include trailing resource bytes for a collection or omit final alignment padding for a standalone SFNT.
 
 `ProbeStream(Stream stream, int maxTables = 4096, CancellationToken cancellationToken = default)` uses the range from the current `Position` to `Length`. A position at or beyond the end gives an empty range. The stream must be readable and seekable. Null, unreadable and non-seekable streams throw `ArgumentNullException`, `ArgumentException` and `NotSupportedException`, respectively. The call restores the original position and leaves the stream open. I/O, cancellation and position restoration errors propagate. A read that ends inside the requested range despite the reported length throws `EndOfStreamException`. Cancellation is checked between synchronous reads. A blocked read follows the stream's own behavior.
 
@@ -118,8 +121,11 @@ This is useful when the caller has independently identified an EOT container. An
 
 ```csharp
 using System;
+using System.IO;
 using Fonts.Metadata;
 
+byte[] buffer = File.ReadAllBytes("example.eot");
+int offset = 0;
 ReadOnlySpan<byte> candidate = buffer.AsSpan(offset);
 FontProbeResult probe = FontMetadataReader.ProbeAs(candidate, FontFormat.Eot);
 if(probe.Status == FontProbeStatus.Candidate) {
@@ -213,6 +219,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Fonts.Metadata;
 
+FontInspectionResult result = await InspectFontAsync("example.ttf", CancellationToken.None);
 static Task<FontInspectionResult> InspectFontAsync(string path, CancellationToken token) {
     return FontMetadataReader.InspectFileAsync(path, cancellationToken: token);
 }
@@ -498,7 +505,10 @@ All rules require `match` and `text`. Headings support the first two rows and ca
 `Missing` applies to individual tables and is never returned for a face directory. To work with the faces that have usable declarations, select `Complete` and `Partial` and keep their original `Index` and `Source`. The current CLI JSON projection retains its existing fields, including the status in the optional table inventory.
 
 ```csharp
-var inspection = FontMetadataReader.InspectFile(path, new FontReadOptions { IncludeTableInventory = true });
+using System;
+using Fonts.Metadata;
+
+var inspection = FontMetadataReader.InspectFile("example.ttf", new FontReadOptions { IncludeTableInventory = true });
 foreach (var face in inspection.Faces) {
     if (face.Head is { } header)
         Console.WriteLine($"{header.FontRevision / 65536m} ({header.UnitsPerEm} units per em)");

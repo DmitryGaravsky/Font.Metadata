@@ -90,6 +90,7 @@ Use the linked tests as starting points for a change. For parser recovery, check
 | [Library package](../eng/verify-packages.ps1) | net10.0 assembly, XML documentation and README; no other framework assets or CLI payload |
 | Package licensing | MIT declaration, author/copyright, project/repository metadata and bundled LICENSE |
 | Isolated consumer | Compile and execute all four asynchronous reader methods, strict/partial reads and complete/partial license analysis against the generated library nupkg. Check async short reads, the input limit, ownership and pending cancellation, as well as source identity, immutable hints, web formats, EOT fields/provenance and logical diagnostic offsets. Run zlib host strict-validation settings in separate processes |
+| [Documented consumers](../eng/verify-examples.ps1) | Compile each fenced C# example independently. Run the [CycloneDX example](examples/font-sca/README.md) against the same local packages and verify partial EOT recovery and face-bound license evidence |
 | [Documentation](../eng/test-docs.ps1) | Relative paths, case, heading IDs, code samples containing literal links and failure locations. See [CI coverage](ci.md#documentation-checks) |
 | [Release scripts](../eng/test-release.ps1) | Release tag and commit validation, package and asset conflicts, partial uploads and retries with local GitHub and NuGet substitutes |
 | Installed tool | Fresh local package cache/tool path; help/version, real plain/JSON inspection, schema, recovery and license evidence |
@@ -116,7 +117,7 @@ pwsh -File eng/verify.ps1
 
 This runs the Markdown link checker and its regression tests, offline release-script checks, restore, a non-incremental Release build, tests for the reader, SPDX adapter and CLI, whitespace verification, package creation and isolated package/tool checks. An optional `-Version 1.2.3-preview.1` overrides the development version for restore, build and pack. Package verification checks the runtime dependency manifest in the portable ZIP against that version and the assembly and file versions of the bundled reader and adapter.
 
-Outputs are ignored under artifacts: TRX reports, nupkg files and isolated package-smoke runs. Each smoke run uses a unique directory and cache to avoid stale packages with the same version. The package consumer restores from a local-only feed.
+Outputs under `artifacts` include TRX reports, nupkg files and isolated package checks. Each run uses a unique directory, a fresh package cache and a local-only consumer feed. Under `artifacts/package-smoke/<run>/examples-*/`, inspect the extracted C# sources in `snippets`, the isolated CycloneDX build in `font-sca` and its output in `recovery.bom.json`. The standalone project's build outputs stay untouched.
 
 During packing, relative file links in the README become GitHub links to the package's source revision. Builds without revision information use `main`. Verification checks these links in all three packages and compares the README in the extracted portable ZIP with the one in the tool package.
 

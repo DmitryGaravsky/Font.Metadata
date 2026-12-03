@@ -1,0 +1,15 @@
+<Project>
+  <!-- Imported only in the isolated copy of FontSca. Batch by source so each
+       example has its own entry point and only its own using directives. -->
+  <Target Name="CompileMarkdownExamples" AfterTargets="Build">
+    <ItemGroup>
+      <Example Include="../snippets/*.cs" />
+    </ItemGroup>
+    <Error Condition="'@(Example)' == ''" Text="No Markdown examples to compile." />
+    <Csc Sources="%(Example.Identity)" References="@(ReferencePath)"
+         OutputAssembly="$(IntermediateOutputPath)%(Example.Filename).dll"
+         TargetType="exe" NoConfig="true" NoStandardLib="true"
+         LangVersion="$(LangVersion)" Nullable="enable" TreatWarningsAsErrors="true"
+         UseSharedCompilation="true" />
+  </Target>
+</Project>

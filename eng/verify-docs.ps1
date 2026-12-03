@@ -8,11 +8,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $Root = (Resolve-Path -LiteralPath $Root).ProviderPath
 if(!$PSBoundParameters.ContainsKey('Files')) {
-    # Include new documents during local review, but never satisfy links with ignored build output.
-    $Files = git -C $Root -c core.quotePath=false ls-files --cached --others --exclude-standard
-    if($LASTEXITCODE -ne 0) {
-        throw 'Cannot enumerate repository files.'
-    }
+    $Files = & (Join-Path $PSScriptRoot 'get-repository-files.ps1') -Root $Root
 }
 
 # Load PowerShell's Markdown parser and select GitHub heading IDs instead of the cmdlet defaults.
