@@ -4,7 +4,7 @@ Use [AGENTS.md](AGENTS.md) for repository-wide coding rules and [Architecture](d
 
 ## Development setup
 
-Install a stable .NET 10 SDK and PowerShell 7. All projects target net10.0 on Windows, Linux and macOS.
+Install Git, a stable .NET 10 SDK and PowerShell 7. All projects target net10.0 on Windows, Linux and macOS.
 
 ```powershell
 pwsh -File eng/verify.ps1
@@ -40,4 +40,4 @@ Use relative links inside the repository. Contributor documentation may describe
 
 Keep one owner for each detailed description: README for the capability/status overview, Formats for supported data and selection, API/Diagnostics for contracts, CLI plus its schema for reports, Architecture for the model/principles, and Testing for validation evidence. Link to the owner instead of maintaining competing specifications. Source and tests must substantiate implemented behavior; plans and a passing build alone cannot do so.
 
-For a documentation review, check local links and anchors, compare examples with the current public surface, and distinguish implemented behavior, measured evidence and deferred work. If a change affects executable examples, run the relevant existing consumer or CLI check. Record exactly which checks ran. GitHub About is external presentation metadata; reconcile it during release review using the implemented README scope, without assuming a repository edit updates it.
+Run `pwsh -File eng/verify-docs.ps1` for [local links and headings](docs/ci.md#documentation-checks). Review examples, CLI options and defaults against source and tests. Check version claims against the intended package and distinguish implemented behavior, dated observations and deferred work. If a change affects executable examples, run the relevant existing consumer or CLI check. Record exactly which checks ran. GitHub About is external presentation metadata; reconcile it during release review using the implemented README scope, without assuming a repository edit updates it.

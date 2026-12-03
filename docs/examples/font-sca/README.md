@@ -14,7 +14,9 @@ $consumer = 'docs/examples/font-sca/bin/Release/net10.0/FontSca.dll'
 dotnet $consumer ./Example.ttc ./evidence.json > bom.json
 ```
 
-For a local candidate, use a fresh package cache and restore from the candidate and dependency feeds. Set `$candidateFeed` to the directory with the candidate packages and `$dependencyFeed` to a NuGet source containing `Spdx.Expressions` 1.1.1. With two offline feeds, run the following in a dedicated shell before building.
+For a local candidate, first check the two exact references in [FontSca.csproj](FontSca.csproj). The commands below require candidate packages with those versions. To test another version, use a separate copy of the example and point `$project` at its project file and change both references to the exact candidate version in brackets. Selecting a feed alone leaves the version pins unchanged.
+
+Use a fresh package cache. Set `$candidateFeed` to the directory with the candidate packages and `$dependencyFeed` to a NuGet source containing `Spdx.Expressions` 1.1.1. With two offline feeds, run the following in a dedicated shell before building.
 
 ```powershell
 $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = '0'

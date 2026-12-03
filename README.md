@@ -19,7 +19,7 @@ dotnet tool install --global Font.Metadata.Tool --version 1.3.0
 font-metadata inspect LiberationSans-Regular.ttf --format json --include-name-records --include-table-inventory --include-variation-axes --include-unicode-coverage --license-evidence
 ```
 
-The [full 1.3.0 Inspect JSON](docs/examples/cli-liberation-sans.json) is from the Liberation Sans Regular face distributed in [Apache PDFBox 3.0.3](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). The font SHA-256 is `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`. The [reproduction recipe](docs/cli-recipes.md#reproduce-the-liberation-sans-report) pins the archive, extracts the exact member and checks both hashes.
+You can reproduce the [full Inspect JSON report](docs/examples/cli-liberation-sans.json) with 1.3.0 and the Liberation Sans Regular face distributed in [Apache PDFBox 3.0.3](https://central.sonatype.com/artifact/org.apache.pdfbox/pdfbox/3.0.3). The font SHA-256 is `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`. The [reproduction recipe](docs/cli-recipes.md#reproduce-the-liberation-sans-report) pins the archive, extracts the exact member and checks both hashes.
 
 The report has status `complete`, one face, font version 2.1.5, 2,620 declared glyphs and 2,048 design units per em. It includes a 19-entry directory, Unicode coverage from a format 4 subtable and a `missing` variation-axis section. Embedded Name ID 13 records support `OFL-1.1` hints, with the original record indexes in the report.
 

@@ -57,39 +57,48 @@ Review nullability, optional defaults, enum evolution, return values, diagnostic
 
 ## Available checks
 
+Use the linked tests as starting points for a change. For parser recovery, check that surviving data keeps its original indexes, sources and diagnostic coordinates, that failed work still consumes the shared budget, and that I/O errors and cancellation propagate. For licensing, retain the evidence behind each claim and leave permission decisions to the caller.
+
 | Check | Coverage |
 | --- | --- |
-| Public contract | Namespace, assembly identity, nested model accessibility and immutable results, including empty collections for unavailable metadata |
-| SFNT | Supported flavors; exact case-sensitive signatures; independent binary vector; preferred names, all source IDs, duplicates, empty values, culture independence |
-| Name decoding | Formats 0/1, language references, UTF-16 errors, MacRoman, Windows CJK, unsupported encodings |
-| OS/2 | Vendor and raw fsType; truncated prefixes and unsupported versions; recovery independent of name data |
-| TTC | Versions 1/2, absolute offsets, failed face placeholders, stable indexes, shared tables and per-face diagnostics |
-| WOFF | Raw/zlib combinations, exact output/trailer/checksum/member consumption, independent recovery and optional block layout |
-| WOFF2 | Single/collection, shared tables, integer encodings, transforms, discarded output, partial Brotli recovery and bounded descriptor traversal |
-| EOT/MTX | Versioned header facts, raw/XOR/LZCOMP/RLE, main/EUDC independence, root checksum/signature framing and all-stream budgets |
-| Source coordinates | Logical table offsets and physical anchors across raw/compressed main/EUDC data, slices and positioned streams |
-| Directories | Bounds, integer extremes, duplicate tags, overlaps, unsorted entries and independent table recovery |
-| Limits | Input, table, face, directory, record, per-table/global string and diagnostic budgets; failed decode accounting |
-| Input contracts | Arrays/slices/span/memory, synchronous and asynchronous file and stream ownership, short reads, position restoration, exact input limit and one-byte probe, I/O, cancellation while waiting for data and cancellation at the probe boundary |
-| Recovery regressions | Unsupported sibling headers, unreadable language references, preferred-value fallback and raw evidence preservation |
-| Allocation regressions | Long repeated records and shared preferred values, with generous managed-allocation ceilings rather than timing thresholds |
-| Cancellation during parsing | Deterministic cancellation during preferred-name selection, directory/header traversal, XOR, Brotli, LZ copy and RLE through internal test access, without timers |
-| Robustness | Every truncation of representative inputs and deterministic seeded mutations through the public API |
-| License rules | Every supported ID/name/family and URL; exact context, negations, quotes, versions, compound expressions and URI spoofing |
-| License contract | Original-record identity, duplicates, conflicts, all name statuses, immutable results, cultures and concurrent calls |
-| License robustness | Deep/long rejected inputs without recursion; shared strings with a managed-allocation ceiling; shared TTC source records |
-| CLI | Real-process inspection, stdin, plain/JSON, recovery, evidence and argument errors; deterministic cancellation/output failures |
-| Library package | net10.0 assembly, XML documentation and README; no other framework assets or CLI payload |
+| [Public contract](../Font.Metadata.Tests/PublicContractTests.cs) | Namespace, assembly identity, nested model accessibility and immutable results, including empty collections for unavailable metadata |
+| [Probe](../Font.Metadata.Tests/FontProbeTests.cs) | Candidate bounds, explicit format selection, rejection coordinates, stream read limits and position restoration |
+| [SFNT](../Font.Metadata.Tests/SfntReadingTests.cs) | Supported flavors; exact case-sensitive signatures; independent binary vector; preferred names, all source IDs, duplicates, empty values, culture independence |
+| [Name decoding](../Font.Metadata.Tests/SfntReadingTests.cs) | Formats 0/1, language references, UTF-16 errors, MacRoman, Windows CJK, unsupported encodings |
+| [OS/2](../Font.Metadata.Tests/SfntReadingTests.cs) | Vendor and raw fsType; truncated prefixes and unsupported versions; recovery independent of name data |
+| [TTC](../Font.Metadata.Tests/CollectionAndLimitTests.cs) | Versions 1/2, absolute offsets, failed face placeholders, stable indexes, shared tables and per-face diagnostics |
+| [WOFF](../Font.Metadata.Tests/WebFontReadingTests.cs) and [layout](../Font.Metadata.Tests/WebFontLayoutTests.cs) | Raw/zlib combinations, exact output/trailer/checksum/member consumption, independent recovery and optional block layout |
+| [WOFF2](../Font.Metadata.Tests/WebFontBoundaryTests.cs) | Single/collection, shared tables, integer encodings, transforms, discarded output, partial Brotli recovery and bounded descriptor traversal |
+| [EOT/MTX](../Font.Metadata.Tests/WebFontRecoveryTests.cs) | Versioned header facts, raw/XOR/LZCOMP/RLE, main/EUDC independence, root checksum/signature framing and all-stream budgets |
+| [Web recovery](../Font.Metadata.Tests/WebFontReviewTests.cs) | Independent recovery after optional block failures, shared EOT work and cancellation |
+| [Extended XML](../Font.Metadata.Tests/WebXmlMetadataTests.cs) | WOFF/WOFF2 metadata decoding, partial results and limits |
+| [Headers](../Font.Metadata.Tests/HeaderTableTests.cs), [coverage](../Font.Metadata.Tests/CmapTests.cs) and [axes](../Font.Metadata.Tests/FvarReadingTests.cs) | Independent table statuses, bounded decoding and preservation of source values |
+| [Source coordinates](../Font.Metadata.Tests/WebFontRecoveryTests.cs) | Logical table offsets and physical anchors across raw/compressed main/EUDC data, slices and positioned streams |
+| [Directories](../Font.Metadata.Tests/FaceDirectoryStatusTests.cs) | Bounds, integer extremes, duplicate tags, overlaps, unsorted entries and independent table recovery |
+| [Limits](../Font.Metadata.Tests/CollectionAndLimitTests.cs) | Input, table, face, directory, record, per-table/global string and diagnostic budgets; failed decode accounting |
+| [Input contracts](../Font.Metadata.Tests/ReaderContractTests.cs) | Arrays/slices/span/memory, synchronous and asynchronous file and stream ownership, short reads, position restoration, exact input limit and one-byte probe, I/O, cancellation while waiting for data and cancellation at the probe boundary |
+| [Recovery regressions](../Font.Metadata.Tests/RecoveryRegressionTests.cs) | Unsupported sibling headers, unreadable language references, preferred-value fallback and raw evidence preservation |
+| [Allocation regressions](../Font.Metadata.Tests/RecoveryRegressionTests.cs) | Long repeated records and shared preferred values, with generous managed-allocation ceilings rather than timing thresholds |
+| [Cancellation during parsing](../Font.Metadata.Tests/WebFontRecoveryTests.cs) | Deterministic cancellation during preferred-name selection, directory/header traversal, XOR, Brotli, LZ copy and RLE through internal test access, without timers |
+| [Robustness](../Font.Metadata.Tests/ReaderContractTests.cs) | Every truncation of representative inputs and deterministic seeded mutations through the public API |
+| [License rules](../Font.Metadata.Tests/FontLicenseRuleTests.cs) | Every supported ID/name/family and URL; exact context, negations, quotes, versions, compound expressions and URI spoofing |
+| [License contract](../Font.Metadata.Tests/FontLicenseContractTests.cs) | Original-record identity, duplicates, conflicts, all name statuses, immutable results, cultures and concurrent calls |
+| [License robustness](../Font.Metadata.Tests/FontLicenseContractTests.cs) and [recognition boundaries](../Font.Metadata.Tests/FontLicenseBoundaryTests.cs) | Rejected declarations in quoted or ambiguous contexts, deep/long rejected inputs without recursion; shared strings with a managed-allocation ceiling; shared TTC source records |
+| [SPDX](../Font.Metadata.Spdx.Tests/AnalysisTests.cs), [documents](../Font.Metadata.Spdx.Tests/LicenseDocumentTests.cs) and [combined reports](../Font.Metadata.Spdx.Tests/LicenseReportTests.cs) | Expression status, evidence spans, scope and potential conflicts |
+| [CLI JSON](../Font.Metadata.Tool.Tests/ReportRegressionTests.cs) | Report fields and source identity. Check [schema and example compatibility](../eng/verify-cli.ps1) with the installed and portable tools |
+| [CLI](../Font.Metadata.Tool.Tests/CommandTests.cs) | Real-process inspection, stdin, plain/JSON, recovery, evidence and argument errors; deterministic cancellation/output failures |
+| [Library package](../eng/verify-packages.ps1) | net10.0 assembly, XML documentation and README; no other framework assets or CLI payload |
 | Package licensing | MIT declaration, author/copyright, project/repository metadata and bundled LICENSE |
 | Isolated consumer | Compile and execute all four asynchronous reader methods, strict/partial reads and complete/partial license analysis against the generated library nupkg. Check async short reads, the input limit, ownership and pending cancellation, as well as source identity, immutable hints, web formats, EOT fields/provenance and logical diagnostic offsets. Run zlib host strict-validation settings in separate processes |
-| Release scripts | Release tag and commit validation, package and asset conflicts, partial uploads and retries with local GitHub and NuGet substitutes |
+| [Documentation](../eng/test-docs.ps1) | Relative paths, case, heading IDs, code samples containing literal links and failure locations. See [CI coverage](ci.md#documentation-checks) |
+| [Release scripts](../eng/test-release.ps1) | Release tag and commit validation, package and asset conflicts, partial uploads and retries with local GitHub and NuGet substitutes |
 | Installed tool | Fresh local package cache/tool path; help/version, real plain/JSON inspection, schema, recovery and license evidence |
 
 ## Fixture provenance and design
 
 Font fixtures are synthetic byte sequences authored in this repository and covered by its MIT license. No proprietary fonts or third-party font binaries are redistributed. FontFixtures uses independent byte-writing helpers; at least one fixed hexadecimal vector exercises reading without relying on the fixture builder. Legacy-encoding vectors contain explicit source bytes.
 
-The documentation also includes [full CLI JSON from a Liberation Sans inspection](examples/cli-liberation-sans.json), with LF line endings. The [reproduction recipe](cli-recipes.md#reproduce-the-liberation-sans-report) obtains the font from the checksummed PDFBox 3.0.3 archive. Package smoke tests validate the checked-in JSON against the schema offline.
+The documentation also includes [full CLI JSON from a Liberation Sans inspection](examples/cli-liberation-sans.json), with LF line endings. The [reproduction recipe](cli-recipes.md#reproduce-the-liberation-sans-report) obtains the font from the checksummed PDFBox 3.0.3 archive. On 2026-12-03, a local 1.3.0 CLI build (`3efff7e`) reproduced the report originally recorded with 1.2.0 after LF normalization. Package smoke tests validate the checked-in JSON against the schema offline.
 
 WebFontFixtures independently writes container layouts and uses BCL compression for WOFF/Brotli. EotMtxFixtures contains synthetic Windows TTEmbed output with and without RLE. EotFontVectors contains independent Google sfntly output, with the pinned source revision and input descriptions recorded alongside the vectors. The [long-copy recipe](../Font.Metadata.Tests/TestData/mtx-copy-loop.md) documents reproducibility. No encoder, Windows font API, Java or network access is required during tests.
 
@@ -105,7 +114,7 @@ Probe tests cover every fixed-header truncation position, rejection coordinates 
 pwsh -File eng/verify.ps1
 ```
 
-This runs offline release-script checks, restore, a non-incremental Release build, tests for the reader, SPDX adapter and CLI, whitespace verification, package creation and isolated package/tool checks. An optional `-Version 1.2.3-preview.1` overrides the development version for restore, build and pack. Package verification checks the runtime dependency manifest in the portable ZIP against that version and the assembly and file versions of the bundled reader and adapter.
+This runs the Markdown link checker and its regression tests, offline release-script checks, restore, a non-incremental Release build, tests for the reader, SPDX adapter and CLI, whitespace verification, package creation and isolated package/tool checks. An optional `-Version 1.2.3-preview.1` overrides the development version for restore, build and pack. Package verification checks the runtime dependency manifest in the portable ZIP against that version and the assembly and file versions of the bundled reader and adapter.
 
 Outputs are ignored under artifacts: TRX reports, nupkg files and isolated package-smoke runs. Each smoke run uses a unique directory and cache to avoid stale packages with the same version. The package consumer restores from a local-only feed.
 
@@ -114,6 +123,8 @@ During packing, relative file links in the README become GitHub links to the pac
 ## Focused verification
 
 ```shell
+pwsh -File eng/verify-docs.ps1
+pwsh -File eng/test-docs.ps1
 dotnet test Font.Metadata.Tests/Font.Metadata.Tests.csproj -c Release
 dotnet test Font.Metadata.Tool.Tests/Font.Metadata.Tool.Tests.csproj -c Release --no-restore
 dotnet test Font.Metadata.Spdx.Tests/Font.Metadata.Spdx.Tests.csproj -c Release --no-restore

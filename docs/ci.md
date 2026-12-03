@@ -5,13 +5,13 @@
 Each job installs the .NET SDK specified in global.json, then runs the same [verification script](../eng/verify.ps1) used locally:
 
 ```text
-Restore ──→ Release build ──→ NUnit tests ──→ whitespace check
-                                                    │
-                                                    ▼
-Local nupkg packing ──→ isolated consumer ──→ tool installation
-                                                    │
-                                                    ▼
-                                     Upload reports and packages
+Markdown checks and offline release-script tests
+    ↓
+Restore → Release build → NUnit tests → whitespace check
+    ↓
+Pack → isolated consumer → installed and portable tool checks
+    ↓
+Upload reports and packages
 ```
 
 The reader, adapter, tool and three test projects use net10.0 on every runner. Each job has a timeout and failures in one operating system do not cancel the others.
@@ -24,7 +24,11 @@ Hosted results must be established from a retained workflow run for the relevant
 
 ## Documentation checks
 
-Package/tool verification checks the documented CLI JSON examples against the local schema. It does not automatically establish that all Markdown links, C# snippets, capability descriptions or prose contracts are current. Those require the [documentation review](../CONTRIBUTING.md#formatting-and-documentation). Repository-wide link/snippet and API-documentation drift checks are not currently implemented; they are separate CI work, not a guarantee provided by this workflow.
+Before restore, verification runs the [link checker tests](../eng/test-docs.ps1) and [checks repository Markdown](../eng/verify-docs.ps1). Run `pwsh -File eng/verify-docs.ps1` from the repository root for a focused check. Git supplies tracked paths and new, non-ignored files in the working tree. Include new targets in the change so CI sees them too.
+
+The checker uses the Markdown parser bundled with PowerShell. It checks relative links and images, including reference links, against case-sensitive file and directory names. For Markdown targets it checks fragments against heading IDs generated in GitHub mode, including repeated headings. A directory fragment uses its `README.md` when present. Failures identify the source file, line and destination. The checker skips code samples, links written in raw HTML, fragments inside other file formats and external URLs. Use Markdown headings for link targets because custom HTML anchors are not indexed. No network access is needed.
+
+Package verification checks rewritten README links and validates the documented CLI JSON reports against the local schema. The [documentation review](../CONTRIBUTING.md#formatting-and-documentation) still covers C# snippets, API descriptions, version claims and behavior.
 
 Workflow action usage follows the maintainers' documentation: [checkout](https://github.com/actions/checkout), [setup-dotnet](https://github.com/actions/setup-dotnet), [upload-artifact](https://github.com/actions/upload-artifact).
 

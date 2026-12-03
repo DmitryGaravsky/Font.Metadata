@@ -22,6 +22,8 @@ foreach($entry in @{
 $restoreConfig = Join-Path $root 'NuGet.Config'
 Push-Location $root
 try {
+    & (Join-Path $PSScriptRoot 'test-docs.ps1')
+    & (Join-Path $PSScriptRoot 'verify-docs.ps1')
     & (Join-Path $PSScriptRoot 'test-release.ps1')
     Invoke-DotNet @('restore', 'Font.Metadata.slnx', '--configfile', $restoreConfig, "-p:Version=$Version")
     # Regenerate dependency manifests when this checkout was last built with a different Version.

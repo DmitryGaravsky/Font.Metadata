@@ -68,7 +68,7 @@ For WOFF and WOFF2, plain output includes the extended XML status, verified byte
 
 ## JSON contract, schema version 1
 
-The [Liberation Sans report](examples/cli-liberation-sans.json) is full 1.2.0 output for a real font, with an [exact command and pinned input](cli-recipes.md#reproduce-the-liberation-sans-report). The [synthetic complete report](examples/cli-complete.json) shows 1.1.0 output. The [EOT recovery report](examples/cli-eot-recovery.json) reproduces with 1.1.0 and 1.2.0, while the [1.0.0 report for the same input](examples/cli-eot-recovery-1.0.0.json) illustrates schema-v1 compatibility. Package smoke tests validate these examples against the [JSON Schema](cli.schema.json).
+The [Liberation Sans report](examples/cli-liberation-sans.json) was captured with 1.2.0. The [same command and pinned input](cli-recipes.md#reproduce-the-liberation-sans-report) reproduce it with 1.3.0. The [synthetic complete report](examples/cli-complete.json) shows 1.1.0 output. The [EOT recovery report](examples/cli-eot-recovery.json) reproduces with 1.1.0 and 1.2.0, while the [1.0.0 report for the same input](examples/cli-eot-recovery-1.0.0.json) illustrates schema-v1 compatibility. Package smoke tests validate these examples against the [JSON Schema](cli.schema.json).
 
 Output is one UTF-8 JSON object without BOM, indented by two spaces and terminated by a newline, even for multiple inputs. No banners, timestamps, stack traces or resolved absolute paths are added. Property order is deterministic for readability; consumers must not depend on it.
 
