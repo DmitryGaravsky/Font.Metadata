@@ -50,7 +50,7 @@ Metadata and diagnostics are immutable. Scalar ranges are readonly value types. 
 
 ## Compatibility and evolution
 
-The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.3.0 compares both public libraries against their 1.0.0 packages.
+The 1.x compatibility policy takes effect with 1.0.0. Package validation for 1.3.1 compares both public libraries against their 1.0.0 packages.
 
 | Surface | Commitment for 1.x |
 | --- | --- |

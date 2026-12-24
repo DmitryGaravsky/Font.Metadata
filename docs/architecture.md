@@ -222,7 +222,7 @@ External documents enter the optional SPDX adapter as caller-supplied text with 
 
 ## Runtime and validation boundaries
 
-All six projects target net10.0. The reader is self-contained. The optional adapter uses a pinned PackageReference to Spdx.Expressions 1.1.1. The repository NuGet configuration restores it from nuget.org. See [SPDX build](spdx.md#build-and-verification).
+All six projects target net10.0. The reader is self-contained. The optional adapter uses a pinned PackageReference to Spdx.Expressions 1.2.0. The repository NuGet configuration restores it from nuget.org. See [SPDX build](spdx.md#build-and-verification).
 
 Complete describes supported metadata extraction, not comprehensive font validity. See [Formats](formats.md) for exactly what is checked and [Testing](testing.md) for verification.
 
