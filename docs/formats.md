@@ -2,7 +2,7 @@
 
 ## Implemented readers
 
-The 1.3.0 probe APIs check the fixed header at the start of a span or the current position of a seekable stream. For SFNT they also walk the directory and return the extent of its declared ranges. For WOFF, WOFF2 and EOT they return the checked container length. For TTC/OTC they check that the face-offset array fits and return the entire available range. Pass this length to `Inspect` to read the candidate. Header observations such as the SFNT directory fit and the declared wrapped-container length remain available on rejection. [Probe rules by format](api.md#probing-a-candidate)
+The probe APIs check the fixed header at the start of a span or the current position of a seekable stream. For SFNT they also walk the directory and return the extent of its declared ranges. For WOFF, WOFF2 and EOT they return the checked container length. For TTC/OTC they check that the face-offset array fits and return the entire available range. Pass this length to `Inspect` to read the candidate. Header observations such as the SFNT directory fit and the declared wrapped-container length remain available on rejection. [Probe rules by format](api.md#probing-a-candidate)
 
 For a standalone SFNT, the inspection slice ends at the greater of the directory end and the last declared table range end. Final four-byte alignment padding can fall outside the slice. For TTC/OTC the returned range can include bytes after the collection.
 

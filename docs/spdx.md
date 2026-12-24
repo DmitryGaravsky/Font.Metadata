@@ -1,14 +1,14 @@
 # SPDX expression analysis
 
 `Font.Metadata.Spdx` is an optional .NET 10 package in namespace `Fonts.Metadata`.
-It depends on `Font.Metadata` and the exact `Spdx.Expressions` version `1.1.1`.
+Version 1.3.1 requires `Font.Metadata` 1.3.1 or later and exactly `Spdx.Expressions` 1.2.0.
 The reader itself has no SPDX dependency. The CLI bundles the adapter and initializes
 the offline registry for `inspect --analyze-spdx`, `inspect --license-evidence` and `inspect-license`. For caller-supplied
 documents, see the [external document API and recognition profile](api.md#external-license-document-analysis).
 The [combined report](api.md#combined-license-evidence) retains all three source types and explicit associations.
 
-The dependency is published as [Spdx.Expressions 1.1.1](https://www.nuget.org/packages/Spdx.Expressions/1.1.1).
-Local and CI builds restore it from nuget.org; no adjacent source checkout or supplied local
+Local and CI builds restore [Spdx.Expressions 1.2.0](https://www.nuget.org/packages/Spdx.Expressions/1.2.0)
+from nuget.org. No adjacent source checkout or supplied local
 package is required. Runtime analysis remains offline. Publishing Font.Metadata packages is
 separate from restoring this dependency.
 
@@ -213,7 +213,18 @@ consumers can parse the exact expressionText when they need a tree. See the
 
 ## Build and verification
 
-The central dependency range is `[1.1.1]`, so restore cannot silently select another version.
+The [central dependency](../Directory.Packages.props) pins `Spdx.Expressions` to `[1.2.0]`.
+Applications can now use [Font.Metadata.Spdx 1.3.1](https://www.nuget.org/packages/Font.Metadata.Spdx/1.3.1)
+together with [Spdx.Compliance 0.6.0](https://www.nuget.org/packages/Spdx.Compliance/0.6.0).
+The two libraries share native Spdx.Expressions types. Add Compliance separately
+when the application needs policy evaluation.
+
+When upgrading from Font.Metadata.Spdx 1.3.0, update a directly pinned
+`Font.Metadata` to 1.3.1 and a directly pinned `Spdx.Expressions` to 1.2.0.
+If both dependencies are transitive, updating the adapter is sufficient.
+Forcing Expressions 1.2.0 alongside adapter 1.3.0 violates its exact `[1.1.1]` pin.
+The standalone reader and the CLI require no extra package references.
+
 Use the repository's public NuGet configuration:
 
 ```powershell

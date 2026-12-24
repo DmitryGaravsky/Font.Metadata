@@ -1,6 +1,6 @@
 # Font evidence in a CycloneDX BOM
 
-This standalone .NET 10 consumer uses exact NuGet references to `Font.Metadata` and `Font.Metadata.Spdx` 1.2.0. It hashes and inspects one font file or collection, analyzes its embedded license evidence and any explicitly supplied documents, and emits [CycloneDX 1.6 JSON](https://cyclonedx.org/schema/bom-1.6.schema.json) to standard output. The font inspection and license analysis also work offline after restore.
+This standalone .NET 10 consumer uses exact NuGet references to `Font.Metadata` and `Font.Metadata.Spdx` 1.3.1. It hashes and inspects one font file or collection, analyzes its embedded license evidence and any explicitly supplied documents, and emits [CycloneDX 1.6 JSON](https://cyclonedx.org/schema/bom-1.6.schema.json) to standard output. The font inspection and license analysis also work offline after restore.
 
 ## Build and run
 
@@ -16,7 +16,7 @@ dotnet $consumer ./Example.ttc ./evidence.json > bom.json
 
 For a local candidate, first check the two exact references in [FontSca.csproj](FontSca.csproj). The commands below require candidate packages with those versions. To test another version, use a separate copy of the example and point `$project` at its project file and change both references to the exact candidate version in brackets. Selecting a feed alone leaves the version pins unchanged.
 
-Use a fresh package cache. Set `$candidateFeed` to the directory with the candidate packages and `$dependencyFeed` to a NuGet source containing `Spdx.Expressions` 1.1.1. With two offline feeds, run the following in a dedicated shell before building.
+Use a fresh package cache. Set `$candidateFeed` to the directory with the candidate packages and `$dependencyFeed` to a NuGet source containing the exact `Spdx.Expressions` dependency of the selected adapter. For Font.Metadata.Spdx 1.3.1, supply Spdx.Expressions 1.2.0. With two offline feeds, run the following in a dedicated shell before building.
 
 ```powershell
 $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = '0'

@@ -30,7 +30,7 @@ The checker uses the Markdown parser bundled with PowerShell. It checks relative
 
 After packing, [example verification](../eng/verify-examples.ps1) compiles each Markdown fence labeled `csharp`, `cs` or `c#` as a separate .NET 10 console program. It uses the candidate reader and SPDX adapter from the isolated local feed. Compiler diagnostics point to the Markdown source. The programs are compiled with nullable checks and warnings as errors. Their sample inputs are illustrative and CI does not run these programs.
 
-The same step builds and runs a copy of the [CycloneDX example](examples/font-sca/README.md). Only the copy uses the candidate version for both package references. Verification checks the resolved versions and SHA-512 hashes against the local packages. The offline run checks the BOM header, input hashes, partial recovery, original face and record identities, and the link from document evidence to the recovered face. Full CycloneDX schema validation and the PDFBox reproduction are separate manual checks.
+The same step builds and runs a copy of the [CycloneDX example](examples/font-sca/README.md). Verification sets both package references in the copy to the version under test and checks the resolved versions and SHA-512 hashes against the local packages. The offline run checks the BOM header, input hashes, partial recovery, original face and record identities, and the link from document evidence to the recovered face. Full CycloneDX schema validation and the PDFBox reproduction are separate manual checks.
 
 Package verification also checks rewritten README links and validates the documented CLI JSON reports against the local schema. The [documentation review](../CONTRIBUTING.md#formatting-and-documentation) still covers API descriptions, version claims and example behavior.
 
@@ -38,4 +38,4 @@ Workflow action usage follows the maintainers' documentation: [checkout](https:/
 
 ## Published SPDX dependency
 
-Local, build/test CI and release verification restore the exact Spdx.Expressions 1.1.1 package from nuget.org through the repository configuration. Package acceptance uses the restored artifact in a closed local feed with fresh consumer caches and checks DLL identity, notices, installed-tool behavior and the portable payload. See [dependency verification](spdx.md#build-and-verification).
+Local, build/test CI and release verification restore the exact Spdx.Expressions 1.2.0 package from nuget.org through the repository configuration. Package acceptance uses the restored artifact in a closed local feed with fresh consumer caches and checks DLL identity, notices, installed-tool behavior and the portable payload. See [dependency verification](spdx.md#build-and-verification).
